@@ -177,13 +177,14 @@ export function EmptyState({ title, body, action }: { title: string; body?: stri
   );
 }
 
+// All shades keep the white initials above WCAG AA contrast (4.5:1).
 const AVATAR_COLORS = [
-  'bg-indigo-500',
-  'bg-emerald-600',
-  'bg-amber-600',
-  'bg-rose-500',
-  'bg-sky-600',
-  'bg-violet-600',
+  'bg-indigo-600',
+  'bg-emerald-700',
+  'bg-amber-700',
+  'bg-rose-700',
+  'bg-sky-700',
+  'bg-violet-700',
 ];
 
 export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' }) {

@@ -12,10 +12,10 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: 'wa
   const color =
     tone === 'warn' && value > 0 ? 'text-rose-600' : tone === 'good' ? 'text-emerald-600' : 'text-slate-900';
   return (
-    <Card className="p-4">
+    <div className="rounded-lg bg-white p-4 shadow-xs ring-1 ring-slate-200">
       <dt className="text-sm text-slate-600">{label}</dt>
       <dd className={`mt-1 text-3xl font-semibold tabular-nums ${color}`}>{value}</dd>
-    </Card>
+    </div>
   );
 }
 

@@ -383,9 +383,9 @@ export function TaskDetailPage() {
                   aria-selected={tab === name}
                   aria-controls={`panel-${name}`}
                   onClick={() => setTab(name)}
-                  className={`-mb-px border-b-2 px-1 pb-2 text-sm font-medium capitalize ${tab === name ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-600'}`}
+                  className={`-mb-px border-b-2 px-1 pb-2 text-sm font-medium ${tab === name ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-600'}`}
                 >
-                  {name}
+                  {name === 'comments' ? 'Comments' : 'History'}
                   {name === 'comments' && t.comment_count ? ` (${t.comment_count})` : ''}
                 </button>
               ))}
