@@ -4,6 +4,49 @@ Newest checkpoint first. Each entry: what changed, commands actually run, result
 
 ---
 
+## Checkpoint 4 — Pre-publication review (2026-10-26)
+
+**Scope:** make the repository safe to publish; no features, no remote operations, no history rewrite.
+
+### Findings
+| Check | Result |
+|---|---|
+| Paths ever committed (`git log --all --name-only`) | 183 = current tree; no `.env`, keys, DB files, caches, builds or Playwright sessions ever committed |
+| Real `.env` values (`POSTGRES_PASSWORD`, `DJANGO_SECRET_KEY`) in any revision | 0 matches (checked by value, not printed) |
+| Token/key patterns (AWS, GitHub, Slack, OpenAI, Google, private keys) in any revision | none |
+| Credential-like literals | only placeholders (`.env.example`), test constants, CI throwaway password, documented demo password (`seed_demo` refuses to run with `DEBUG` off) |
+| Local paths / usernames / hostnames in tracked files | none |
+| Commit author e-mail | all commits use a university address — becomes public on push (cannot change without rewriting history) |
+
+### Fixes (each verified, committed separately)
+- `415956a` `.gitignore`: `.env.local`, `.env.production`, `*.pem`/`*.key`, `*.sqlite3`, `.coverage.*` were
+  not ignored. Verified with `git check-ignore`; `.env.example` still tracked.
+- `87e2709` CI: `permissions: contents: read`; fail when `docs/openapi.yaml` drifts from the generated
+  schema; E2E database reset via psycopg (no `psql` needed on the runner, refuses any DB but `pms_e2e`);
+  timeouts, concurrency cancellation, better caching and failure artifacts.
+- `66123d7` WhiteNoise only in production settings: a fresh checkout produced ~90 warnings per test run
+  (hidden locally by a stray `backend/staticfiles/`). Prod smoke test now asserts admin static files.
+- `047ff95` E2E sync fix: the workflow spec typed into the outgoing board's search box because the URL
+  changes before the new route renders. The earlier fix (waiting for the URL) was insufficient; it now
+  waits for the list table. 8/8 repetitions pass.
+
+### Verification run
+| Command | Result |
+|---|---|
+| `make verify` | exit 0 — 93 backend, 23 frontend, 12 E2E passed; lint/types/schema/build clean; 0 vulnerabilities |
+| `make smoke-prod` | ALL CHECKS PASSED (incl. new admin-static check) |
+| Fresh clone → backend CI steps (new venv) | ruff clean, migrations current, schema current, 93 passed (0 warnings), 92 % coverage, 0 vulns |
+| Fresh clone → frontend CI steps in `node:22-alpine` (npm 10) | lint, format, types, 23 tests, build, audit: all pass |
+| Fresh clone → `CI=true scripts/e2e.sh`, no `.env` | 12 passed, twice |
+| Dev Docker stack after the changes | all healthy; data intact |
+
+### Needs the owner's decision before publishing
+1. Commit author e-mail will be public (see above).
+2. No `LICENSE` file (public repo without one is "all rights reserved").
+3. Repository visibility.
+
+---
+
 ## Checkpoint 3 — Independent pre-push verification (2026-10-26, 14:43 +03:00)
 
 **Scope:** verification only, no feature work. Starting state: commit `c59a189`, clean tree, no git
