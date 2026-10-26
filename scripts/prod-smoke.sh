@@ -33,6 +33,7 @@ headers=$(curl -fsSI "$BASE/o/1/projects")
 grep -qi "content-security-policy: default-src 'self'" <<<"$headers" || fail "CSP header"
 grep -qi "x-frame-options: DENY" <<<"$headers" || fail "X-Frame-Options"
 curl -fsS "$BASE/o/1/projects" | grep -q '<div id="root">' || fail "SPA fallback"
+curl -fsSI "$BASE/static/admin/css/base.css" | grep -qi "content-type: text/css" || fail "admin static via WhiteNoise"
 
 step "Register → create organization → read it back (CSRF enforced)"
 curl -fsS -c "$JAR" -b "$JAR" "$BASE/api/v1/auth/csrf/" >/dev/null
