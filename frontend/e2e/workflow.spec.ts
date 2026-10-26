@@ -78,7 +78,9 @@ test.describe('project and task workflow (owner)', () => {
     // List view: search by key and filter by priority.
     await page.getByRole('link', { name: projectName }).click();
     await projectNav(page).getByRole('link', { name: 'List' }).click();
-    await expect(page).toHaveURL(/\/list$/); // the board has its own search box; wait for the list view
+    // The URL changes before the new route renders (navigation runs in a React transition), and the
+    // board has its own "Search tasks" box, so wait for the list's table before typing.
+    await expect(page.getByRole('table')).toBeVisible();
     await page.getByLabel('Search tasks').fill(`l${stamp}-1`);
     await expect(page.getByRole('link', { name: new RegExp(taskTitle) })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`search=l${stamp}-1`));
