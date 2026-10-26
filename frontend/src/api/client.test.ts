@@ -37,7 +37,7 @@ describe('api', () => {
           }),
       ),
     );
-    const err = await api('/tasks/', { method: 'POST', body: {} }).catch((e: ApiError) => e);
+    const err = await api<never>('/tasks/', { method: 'POST', body: {} }).catch((e: ApiError) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(err.status).toBe(400);
     expect(err.fieldErrors).toEqual({ title: ['Required'] });
@@ -48,7 +48,7 @@ describe('api', () => {
       'fetch',
       vi.fn(async () => Promise.reject(new TypeError('offline'))),
     );
-    const err = await api('/x/').catch((e: ApiError) => e);
+    const err = await api<never>('/x/').catch((e: ApiError) => e);
     expect(err.isNetwork).toBe(true);
     expect(err.message).toMatch(/Cannot reach the server/);
   });
