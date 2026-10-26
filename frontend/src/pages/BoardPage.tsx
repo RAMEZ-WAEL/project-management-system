@@ -51,6 +51,7 @@ function Card({
   allowed,
   onMove,
   onDragStart,
+  onDragEnd,
   dragging,
 }: {
   task: Task;
@@ -59,6 +60,7 @@ function Card({
   allowed: TaskStatus[];
   onMove: (status: TaskStatus) => void;
   onDragStart: (e: DragEvent) => void;
+  onDragEnd: () => void;
   dragging: boolean;
 }) {
   return (
@@ -66,6 +68,7 @@ function Card({
       data-task-id={task.id}
       draggable={canEdit}
       onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
       aria-label={`${task.key}: ${task.title}`}
       className={cx(
         'rounded-md bg-white p-3 shadow-xs ring-1 ring-slate-200',
@@ -266,6 +269,11 @@ export function BoardPage() {
                         e.dataTransfer.setData('text/plain', String(task.id));
                         e.dataTransfer.effectAllowed = 'move';
                         setDragId(task.id);
+                      }}
+                      // Fires after any drop, including outside the board or a cancelled drag (Esc).
+                      onDragEnd={() => {
+                        setDragId(null);
+                        setOverCol(null);
                       }}
                     />
                   ))}

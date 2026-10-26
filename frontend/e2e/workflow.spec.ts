@@ -23,7 +23,9 @@ test.describe('project and task workflow (owner)', () => {
 
     // Add Dave as contributor and a label.
     await projectNav(page).getByRole('link', { name: 'Members' }).click();
-    await page.getByLabel('Person').selectOption({ label: 'Dave Diaz (dave@example.com)' });
+    await page.getByLabel('Find a person').fill('dave');
+    await expect(page.getByLabel('Person', { exact: true }).locator('option')).toHaveCount(2); // placeholder + Dave
+    await page.getByLabel('Person', { exact: true }).selectOption({ label: 'Dave Diaz (dave@example.com)' });
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByText('Dave Diaz added as contributor')).toBeVisible();
     await projectNav(page).getByRole('link', { name: 'Settings' }).click();

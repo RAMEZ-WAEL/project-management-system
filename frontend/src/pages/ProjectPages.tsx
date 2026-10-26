@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useOutletContext } from 'react-router';
 
 import { ApiError, errorMessage } from '../api/client';
@@ -34,11 +34,20 @@ import type { ProjectOutletContext } from '../layouts/ProjectLayout';
 import { describeEvent, formatDateTime, timeAgo } from '../lib/format';
 import { PROJECT_ROLES, canAtLeast } from '../lib/vocab';
 
+const PICKER_SIZE = 20;
+
 export function ProjectMembersPage() {
   const { project, orgId } = useOutletContext<ProjectOutletContext>();
   const me = useMe();
   const members = useProjectMembers(project.id);
-  const orgMembers = useMembers(orgId, { page_size: 100 });
+  // Server-side search keeps the picker usable for organizations of any size.
+  const [personSearch, setPersonSearch] = useState('');
+  const [personQuery, setPersonQuery] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setPersonQuery(personSearch.trim()), 250);
+    return () => clearTimeout(t);
+  }, [personSearch]);
+  const orgMembers = useMembers(orgId, { search: personQuery, page_size: PICKER_SIZE });
   const { add, changeRole, remove } = useProjectMemberMutations(project.id);
   const toast = useToast();
   const navigate = useNavigate();
@@ -74,12 +83,38 @@ export function ProjectMembersPage() {
               );
             }}
           >
+            <div className="w-full sm:w-56">
+              <Field
+                label="Find a person"
+                hint={
+                  (orgMembers.data?.count ?? 0) > PICKER_SIZE
+                    ? `Showing the first ${PICKER_SIZE} matches — type to narrow down.`
+                    : undefined
+                }
+              >
+                {(p) => (
+                  <Input
+                    {...p}
+                    type="search"
+                    placeholder="Name or email"
+                    value={personSearch}
+                    onChange={(e) => setPersonSearch(e.target.value)}
+                  />
+                )}
+              </Field>
+            </div>
             <div className="min-w-56 flex-1">
               <Field label="Person">
                 {(p) => (
                   <Select {...p} value={newUser} onChange={(e) => setNewUser(e.target.value)}>
                     <option value="">
-                      {candidates.length ? 'Choose someone…' : 'Everyone is already a member'}
+                      {orgMembers.isFetching
+                        ? 'Searching…'
+                        : candidates.length
+                          ? 'Choose someone…'
+                          : personQuery
+                            ? 'No matching people outside the project'
+                            : 'Everyone is already a member'}
                     </option>
                     {candidates.map((m) => (
                       <option key={m.user.id} value={m.user.id}>
