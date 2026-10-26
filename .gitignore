@@ -1,17 +1,40 @@
+# Environment and secrets — only the placeholder template is tracked.
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local databases and dumps
+*.sqlite3
+*.db
+*.dump
+pgdata/
+
+# Python
 *.pyc
 __pycache__/
 .venv/
-backend/staticfiles/
-backend/.pytest_cache/
+.pytest_cache/
 .ruff_cache/
-backend/htmlcov/
-backend/.coverage
-frontend/node_modules/
+.coverage
+.coverage.*
+htmlcov/
+backend/staticfiles/
+
+# Frontend
+node_modules/
 frontend/dist/
+frontend/coverage/
 frontend/test-results/
 frontend/playwright-report/
 frontend/playwright/.auth/
-frontend/coverage/
+*.tsbuildinfo
+
+# Editors / OS / tooling
+.idea/
+.vscode/
 *.log
 .DS_Store
