@@ -268,7 +268,7 @@ def add_comment(*, actor, task: Task, body: str) -> Comment:
         target=comment,
         project=task.project,
         task=task,
-        changes={"comment_id": comment.pk},
+        changes={"comment_id": comment.pk, "task": _key(comment.task)},
     )
     notify(
         recipients=_watchers(task),
@@ -295,7 +295,7 @@ def edit_comment(*, actor, comment: Comment, body: str) -> Comment:
         target=comment,
         project=comment.task.project,
         task=comment.task,
-        changes={"comment_id": comment.pk},
+        changes={"comment_id": comment.pk, "task": _key(comment.task)},
     )
     return comment
 
@@ -311,6 +311,6 @@ def delete_comment(*, actor, comment: Comment, actor_role: str) -> None:
         target=comment,
         project=comment.task.project,
         task=comment.task,
-        changes={"comment_id": comment.pk, "author": comment.author.full_name},
+        changes={"comment_id": comment.pk, "task": _key(comment.task), "author": comment.author.full_name},
     )
     comment.delete()

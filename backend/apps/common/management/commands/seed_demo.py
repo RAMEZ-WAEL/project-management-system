@@ -145,10 +145,12 @@ class Command(BaseCommand):
                         "label_ids": [lb.pk for lb in rng.sample(labels, rng.choice([0, 1, 1, 2]))],
                     },
                 )
-                created = now - timedelta(days=rng.randint(1, 60), hours=rng.randint(0, 23))
-                fields = {"created_at": created}
+                fields = {"created_at": now - timedelta(days=rng.randint(1, 60), hours=rng.randint(0, 23))}
                 if status == Status.DONE:
-                    fields["completed_at"] = now - timedelta(days=rng.randint(0, 13), hours=rng.randint(0, 12))
+                    completed = now - timedelta(days=rng.randint(0, 13), hours=rng.randint(0, 12))
+                    fields["completed_at"] = completed
+                    # A task cannot be finished before it existed.
+                    fields["created_at"] = min(fields["created_at"], completed - timedelta(days=rng.randint(1, 20)))
                 Task.objects.filter(pk=task.pk).update(**fields)
                 if rng.random() < 0.25:
                     Comment.objects.create(task=task, author=rng.choice(team), body="Looks good — see notes above.")
