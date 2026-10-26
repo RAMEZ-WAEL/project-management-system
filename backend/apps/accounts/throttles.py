@@ -25,3 +25,16 @@ class RegisterThrottle(SimpleRateThrottle):
 
     def get_cache_key(self, request, view):
         return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+
+
+class PasswordResetIPThrottle(SimpleRateThrottle):
+    scope = "password_reset_ip"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+
+
+class PasswordResetEmailThrottle(LoginEmailThrottle):
+    """Stops flooding one inbox with reset e-mails."""
+
+    scope = "password_reset_email"

@@ -10,7 +10,15 @@ export function safeNext(next: string | null): string {
   return next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
 }
 
-function AuthShell({ title, children, footer }: { title: string; children: ReactNode; footer: ReactNode }) {
+export function AuthShell({
+  title,
+  children,
+  footer,
+}: {
+  title: string;
+  children: ReactNode;
+  footer: ReactNode;
+}) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-indigo-50 via-white to-slate-100 px-4 py-12">
       <div className="w-full max-w-sm">
@@ -85,6 +93,11 @@ export function LoginPage() {
         <Button type="submit" className="w-full" loading={login.isPending}>
           Sign in
         </Button>
+        <p className="text-center text-sm">
+          <Link className="font-medium text-indigo-700 hover:underline" to="/forgot-password">
+            Forgot your password?
+          </Link>
+        </p>
       </form>
     </AuthShell>
   );

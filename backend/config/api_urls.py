@@ -20,6 +20,12 @@ urlpatterns = [
     path("auth/logout/", accounts.LogoutView.as_view(), name="logout"),
     path("auth/me/", accounts.MeView.as_view(), name="me"),
     path("auth/password/", accounts.PasswordChangeView.as_view(), name="password-change"),
+    path("auth/password-reset/", accounts.PasswordResetRequestView.as_view(), name="password-reset"),
+    path(
+        "auth/password-reset/confirm/",
+        accounts.PasswordResetConfirmView.as_view(),
+        name="password-reset-confirm",
+    ),
     # organizations
     path("organizations/", orgs.OrganizationListCreateView.as_view(), name="org-list"),
     path("organizations/<int:org_id>/", orgs.OrganizationDetailView.as_view(), name="org-detail"),

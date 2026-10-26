@@ -16,6 +16,7 @@ import { DashboardPage, ProjectOverviewPage } from './pages/DashboardPage';
 import { MembersPage } from './pages/MembersPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { NotificationsPage } from './pages/NotificationsPage';
+import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordResetPages';
 import { ProjectActivityPage, ProjectMembersPage, ProjectSettingsPage } from './pages/ProjectPages';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { TaskDetailPage } from './pages/TaskDetailPage';
@@ -40,6 +41,8 @@ export function AppRoutes() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route element={<RequireAuth />}>
         <Route path="/" element={<HomeRedirect />} />
         <Route path="/orgs/new" element={<CreateOrgPage />} />

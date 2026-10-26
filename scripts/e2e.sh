@@ -9,6 +9,11 @@ export POSTGRES_DB=$E2E_DB
 export DJANGO_SETTINGS_MODULE=config.settings.dev
 export THROTTLE_LOGIN_IP=1000/min THROTTLE_LOGIN_EMAIL=1000/min THROTTLE_REGISTER=1000/hour
 export DEMO_PASSWORD=${DEMO_PASSWORD:-Demo-Passw0rd!}
+# Password-reset e-mails are written to files the specs read; links point at the E2E web server.
+export DJANGO_EMAIL_BACKEND=django.core.mail.backends.filebased.EmailBackend
+export DJANGO_EMAIL_FILE_PATH="$PWD/frontend/playwright/.emails"
+export FRONTEND_URL=http://localhost:5194
+rm -rf "$DJANGO_EMAIL_FILE_PATH" && mkdir -p "$DJANGO_EMAIL_FILE_PATH"
 
 echo "Recreating disposable database '$E2E_DB'…"
 if [ -n "${CI:-}" ]; then

@@ -117,6 +117,20 @@ export function useChangePassword() {
   });
 }
 
+export function useRequestPasswordReset() {
+  return useMutation({
+    mutationFn: (body: { email: string }) =>
+      api<{ detail: string }>('/auth/password-reset/', { method: 'POST', body }),
+  });
+}
+
+export function useConfirmPasswordReset() {
+  return useMutation({
+    mutationFn: (body: { uid: string; token: string; new_password: string }) =>
+      api<void>('/auth/password-reset/confirm/', { method: 'POST', body }),
+  });
+}
+
 export function useMeta() {
   return useQuery({ queryKey: keys.meta, queryFn: () => api<Meta>('/meta/'), staleTime: Infinity });
 }
