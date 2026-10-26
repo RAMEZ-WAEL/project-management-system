@@ -1,7 +1,7 @@
 from django.core.exceptions import ImproperlyConfigured
 
 from .base import *  # noqa: F403
-from .base import MIDDLEWARE, SECRET_KEY, env
+from .base import EMAIL_HOST, MIDDLEWARE, SECRET_KEY, env
 
 if len(SECRET_KEY) < 50:
     raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set to a random string of at least 50 characters.")
@@ -22,3 +22,15 @@ STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
 }
+
+ADMIN_ENABLED = env("DJANGO_ADMIN_ENABLED", "false").lower() == "true"
+
+# Password reset needs a real mail server; without one the feature reports itself unavailable rather
+# than pretending to send.
+if EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    PASSWORD_RESET_ENABLED = True
+    if not env("FRONTEND_URL"):
+        raise ImproperlyConfigured("FRONTEND_URL must be set so password-reset links point at the app.")
+else:
+    PASSWORD_RESET_ENABLED = False

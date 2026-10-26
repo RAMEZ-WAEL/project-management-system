@@ -128,7 +128,12 @@ REST_FRAMEWORK = {
         "login_ip": env("THROTTLE_LOGIN_IP", "30/min"),
         "login_email": env("THROTTLE_LOGIN_EMAIL", "10/min"),
         "register": env("THROTTLE_REGISTER", "20/hour"),
+        "password_reset_ip": env("THROTTLE_PASSWORD_RESET_IP", "10/hour"),
+        "password_reset_email": env("THROTTLE_PASSWORD_RESET_EMAIL", "3/hour"),
     },
+    # Number of trusted reverse proxies in front of Django. 0 = use the socket address and ignore
+    # X-Forwarded-For (which clients can forge). Production behind the bundled nginx uses 1.
+    "NUM_PROXIES": int(env("DJANGO_NUM_PROXIES", "0")),
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
 }
 
@@ -148,7 +153,28 @@ SPECTACULAR_SETTINGS = {
     },
 }
 
-CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+# Shared by every process (gunicorn workers, replicas), so rate limits hold across them. Backed by
+# PostgreSQL — no extra service. The table is created by migration common.0001.
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "pms_cache"}}
+
+# Django admin. Off by default in production (see prod.py); its login is rate limited.
+ADMIN_ENABLED = env("DJANGO_ADMIN_ENABLED", "true").lower() == "true"
+ADMIN_LOGIN_RATE = env("THROTTLE_ADMIN_LOGIN", "10/min")
+
+# E-mail (password reset). Development prints messages to the console; production needs SMTP.
+EMAIL_BACKEND = env("DJANGO_EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+EMAIL_FILE_PATH = env("DJANGO_EMAIL_FILE_PATH", "")
+EMAIL_HOST = env("DJANGO_EMAIL_HOST")
+EMAIL_PORT = int(env("DJANGO_EMAIL_PORT", "587"))
+EMAIL_HOST_USER = env("DJANGO_EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = env("DJANGO_EMAIL_HOST_PASSWORD")
+EMAIL_USE_TLS = env("DJANGO_EMAIL_USE_TLS", "true").lower() == "true"
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = env("DJANGO_DEFAULT_FROM_EMAIL", "Project Management System <no-reply@localhost>")
+PASSWORD_RESET_ENABLED = True
+PASSWORD_RESET_TIMEOUT = int(env("PASSWORD_RESET_TIMEOUT", str(60 * 60)))  # seconds a reset link stays valid
+# Public URL of the SPA, used to build links in e-mails.
+FRONTEND_URL = env("FRONTEND_URL", "http://localhost:5193").rstrip("/")
 
 LOGGING = {
     "version": 1,

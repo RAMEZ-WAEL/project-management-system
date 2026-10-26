@@ -62,3 +62,57 @@ def test_oversized_inputs_rejected(client_for, world):
     assert r.status_code == 400
     r = c.post("/api/v1/tasks/", {"project": world.project.pk, "title": "ok", "assignee_ids": list(range(1, 50))})
     assert r.status_code == 400
+
+
+def test_forged_x_forwarded_for_cannot_dodge_ip_throttle(anon, settings):
+    from apps.accounts.throttles import LoginIPThrottle
+
+    settings.REST_FRAMEWORK = {**settings.REST_FRAMEWORK, "NUM_PROXIES": 0}
+    original = LoginIPThrottle.THROTTLE_RATES
+    LoginIPThrottle.THROTTLE_RATES = {**original, "login_ip": "3/min"}
+    try:
+        codes = [
+            anon.post(
+                "/api/v1/auth/login/", {"email": f"u{i}@x.test", "password": "x"}, HTTP_X_FORWARDED_FOR=f"10.0.0.{i}"
+            ).status_code
+            for i in range(5)
+        ]
+    finally:
+        LoginIPThrottle.THROTTLE_RATES = original
+    assert codes[3] == 429, codes
+
+
+def test_trusted_proxy_uses_last_forwarded_hop():
+    from django.test import RequestFactory, override_settings
+
+    from apps.accounts.admin_security import client_ip
+
+    request = RequestFactory().get("/", REMOTE_ADDR="172.18.0.5", HTTP_X_FORWARDED_FOR="6.6.6.6, 203.0.113.9")
+    assert client_ip(request) == "172.18.0.5"  # no trusted proxy: header ignored
+    with override_settings(REST_FRAMEWORK={"NUM_PROXIES": 1}):
+        assert client_ip(request) == "203.0.113.9"  # the hop nginx appended, not the forged first entry
+
+
+def test_throttle_state_is_shared_through_the_database_cache(anon, settings):
+    """Two independent cache handles (as in two gunicorn workers) see the same counters."""
+    from django.core.cache import caches
+    from django.core.management import call_command
+
+    settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "pms_cache"}}
+    call_command("createcachetable", verbosity=0)
+    make_user("shared@example.com")
+    codes = [
+        anon.post("/api/v1/auth/login/", {"email": "shared@example.com", "password": "bad"}).status_code
+        for _ in range(6)
+    ]
+    assert codes[-1] == 429
+    worker_b = caches.create_connection("default")  # a fresh handle, like another process
+    assert worker_b.get("throttle_login_email_shared@example.com")
+
+
+def test_admin_login_is_throttled(client, settings):
+    settings.ADMIN_LOGIN_RATE = "3/min"
+    codes = [
+        client.post("/admin/login/", {"username": "who@example.com", "password": "nope"}).status_code for _ in range(5)
+    ]
+    assert codes[:3] == [200, 200, 200] and codes[3] == 429

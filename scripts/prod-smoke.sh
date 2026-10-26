@@ -55,6 +55,27 @@ curl -s "$BASE/api/v1/tasks/999999/" -b "$JAR" | grep -q '"code":"not_found"' ||
 "${COMPOSE[@]}" exec -T backend python manage.py check --deploy --fail-level ERROR >/dev/null || fail "check --deploy"
 "${COMPOSE[@]}" exec -T backend id -u | grep -qx 10001 || fail "backend must run as non-root"
 
+step "Admin disabled by default; password reset honest without SMTP"
+code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/admin/login/")
+[ "$code" = 404 ] || fail "/admin/ must be off by default in production (got $code)"
+token=$(awk '$6=="pms_csrftoken"{print $7}' "$JAR")
+code=$(curl -s -o /dev/null -w '%{http_code}' -c "$JAR" -b "$JAR" -H 'Content-Type: application/json' \
+  -H "X-CSRFToken: $token" -H "Origin: $BASE" -d '{"email":"smoke@example.com"}' "$BASE/api/v1/auth/password-reset/")
+[ "$code" = 503 ] || fail "password reset without SMTP must report 503 (got $code)"
+
+step "Login throttle holds against forged X-Forwarded-For (through nginx, shared DB cache)"
+ANON=$(mktemp)
+curl -fsS -c "$ANON" -b "$ANON" "$BASE/api/v1/auth/csrf/" >/dev/null
+atoken=$(awk '$6=="pms_csrftoken"{print $7}' "$ANON")
+last=""
+for i in $(seq 1 32); do
+  last=$(curl -s -o /dev/null -w '%{http_code}' -b "$ANON" -H 'Content-Type: application/json' -H "X-CSRFToken: $atoken" \
+    -H "Origin: $BASE" -H "X-Forwarded-For: 198.51.100.$i" -d "{\"email\":\"probe$i@example.com\",\"password\":\"x\"}" \
+    "$BASE/api/v1/auth/login/")
+done
+rm -f "$ANON"
+[ "$last" = 429 ] || fail "IP throttle bypassed with rotating X-Forwarded-For (last status $last)"
+
 step "Restart keeps data"
 "${COMPOSE[@]}" restart backend >/dev/null
 "${COMPOSE[@]}" up -d --wait --wait-timeout 120 backend >/dev/null
