@@ -1,0 +1,8 @@
+# Direct runtime dependencies. Lock into requirements.txt with scripts/lock-backend.sh.
+Django==5.2.18
+djangorestframework==3.18.2
+django-filter==26.2
+drf-spectacular==0.30.0
+psycopg[binary]==3.3.6
+gunicorn==26.2.0
+whitenoise==6.12.0
