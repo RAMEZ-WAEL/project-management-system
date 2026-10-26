@@ -10,18 +10,24 @@ export DJANGO_SETTINGS_MODULE=config.settings.dev
 export THROTTLE_LOGIN_IP=1000/min THROTTLE_LOGIN_EMAIL=1000/min THROTTLE_REGISTER=1000/hour
 export DEMO_PASSWORD=${DEMO_PASSWORD:-Demo-Passw0rd!}
 
-# Locally the database runs in Compose; in CI it is a service container reachable with plain psql.
-admin_psql() {
-  if [ -n "${CI:-}" ]; then
-    PGPASSWORD=$POSTGRES_PASSWORD psql -h "${POSTGRES_HOST:-localhost}" -p "${POSTGRES_PORT:-5432}" -U "${POSTGRES_USER:-pms}" "$@"
-  else
-    docker compose exec -T db psql -U "${POSTGRES_USER:-pms}" "$@"
-  fi
-}
-
 echo "Recreating disposable database '$E2E_DB'…"
-admin_psql -v ON_ERROR_STOP=1 -d postgres \
-  -c "DROP DATABASE IF EXISTS $E2E_DB WITH (FORCE);" -c "CREATE DATABASE $E2E_DB;" >/dev/null
+if [ -n "${CI:-}" ]; then
+  # CI: the database is a service container. Use the backend's own driver, so the runner needs no psql.
+  backend/.venv/bin/python - "$E2E_DB" <<'PY'
+import os, sys
+import psycopg
+name = sys.argv[1]
+assert name == "pms_e2e", "refusing to recreate any database other than pms_e2e"
+with psycopg.connect(host=os.environ.get("POSTGRES_HOST", "localhost"), port=os.environ.get("POSTGRES_PORT", "5432"),
+                     user=os.environ["POSTGRES_USER"], password=os.environ["POSTGRES_PASSWORD"],
+                     dbname="postgres", autocommit=True) as conn:
+    conn.execute(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")
+    conn.execute(f"CREATE DATABASE {name}")
+PY
+else
+  docker compose exec -T db psql -v ON_ERROR_STOP=1 -U "${POSTGRES_USER:-pms}" -d postgres \
+    -c "DROP DATABASE IF EXISTS $E2E_DB WITH (FORCE);" -c "CREATE DATABASE $E2E_DB;" >/dev/null
+fi
 (cd backend && .venv/bin/python manage.py migrate --noinput -v0 && .venv/bin/python manage.py seed_demo)
 
 cd frontend && exec npx playwright test "$@"
