@@ -4,6 +4,41 @@ Newest checkpoint first. Each entry: what changed, commands actually run, result
 
 ---
 
+## Checkpoint 3 — Independent pre-push verification (2026-10-26, 14:43 +03:00)
+
+**Scope:** verification only, no feature work. Starting state: commit `c59a189`, clean tree, no git
+remotes configured.
+
+| Command / check | Actual result |
+|---|---|
+| `make verify` | **exit 0** — ruff + ESLint + Prettier clean; `tsc` clean; OpenAPI `--fail-on-warn` clean; pytest **93 passed**; Vitest **23 passed**; production build OK; Playwright **12 passed**; pip-audit 0 known vulnerabilities; npm audit 0 vulnerabilities |
+| `docker compose ps` / `docker inspect` | db, backend, frontend `healthy`, 0 restarts |
+| `curl` `:8020/api/v1/health/`, `:5193/api/v1/health/`, `:5193/`, `:5193/o/1/projects` | 200 `{"status":"ok"}`, 200, 200, 200 |
+| Workflow script against the running Docker stack (Playwright UI + API checks, demo users) | **29/29** after correcting one assertion bug in the script itself (it counted the `task.created` event as a status transition; the recorded history was correct — re-checked: `todo→in_progress → in_review → done`) |
+| Dev data | preserved: 8 users, 2 orgs, 600 seeded tasks unchanged; verification added project `V44493` (“Verify 44493”) with 2 tasks |
+
+Workflows verified on the live stack: demo login; org scoping (alice sees only Acme Corp as owner);
+project creation in the UI; adding a contributor and a viewer; task creation with assignment
+(sequential keys `V44493-1/-2`); status changes by drag-and-drop, keyboard "Move to" and the detail
+select (`completed_at` set); disallowed transition rejected (400); priority filter and key search in
+the UI; API filters (`status`, `open`, `assignee=none`, `priority`); assignee notification;
+permissions — viewer write/create 403, contributor delete/project edit/self-promotion 403, member audit
+log 403, other-org task/project read and write 404 with an empty task list and a "Not found" page,
+anonymous 403, and denied writes left data unchanged.
+
+Not re-run: `make smoke-prod` (no Docker/nginx/settings changes since its last passing run at the same
+file contents). No failures in the application were found, so no code changed.
+
+### Unresolved risks (unchanged)
+CI workflow never executed (no remote); Chromium-only E2E; per-process login throttling; `/admin/`
+not throttled; no e-mail flows (account enumeration accepted); member picker limited to 100.
+
+### Next recommended action
+With explicit approval: create the GitHub repository, add it as a remote, push `main`, and confirm the
+three CI jobs (backend, frontend, e2e) pass on GitHub.
+
+---
+
 ## Checkpoint 2 — Complete application, verified (2026-10-26)
 
 **Phase:** 8 complete. All acceptance criteria in the brief are met with evidence below.
