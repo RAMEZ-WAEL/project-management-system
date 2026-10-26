@@ -57,6 +57,9 @@ Key constraints (enforced in PostgreSQL, not only in Python):
 Indexes back every list filter: `(project, status, position)` for the board,
 `(project, due_date)`, `(project, priority)`, `(recipient, read_at, created_at)` for notifications,
 `(organization, created_at)` / `(task_id, created_at)` / `(project_id, created_at)` for activity.
+Cross-project task lists use global `(updated_at DESC, id DESC)` / `(created_at DESC, id DESC)` indexes,
+and substring search uses `pg_trgm` GIN indexes on `UPPER(title)` / `UPPER(description)` (the exact
+expression Django's `icontains` produces). Measured effect on 100k tasks: see [TESTING.md](TESTING.md).
 
 ## Roles and permissions
 

@@ -6,7 +6,7 @@ MANAGE := cd backend && $(PY)/python manage.py
 # pytest-django prefers the env var over pyproject.toml, and .env sets the dev module: override explicitly.
 TEST_ENV := DJANGO_SETTINGS_MODULE=config.settings.test
 
-.PHONY: help venv infra up down logs migrate seed run lint fmt typecheck schema \
+.PHONY: help venv infra up down logs migrate seed run lint fmt typecheck schema smoke-prod \
         test-backend test-frontend test-e2e build audit check verify
 
 help:
@@ -69,3 +69,6 @@ audit:           ## dependency vulnerability scans
 check: lint typecheck schema test-backend test-frontend build   ## everything except E2E
 
 verify: check test-e2e audit   ## full verification suite
+
+smoke-prod:      ## clean-start test of the production config in a disposable compose project
+	scripts/prod-smoke.sh

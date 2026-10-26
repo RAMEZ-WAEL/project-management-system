@@ -1,5 +1,7 @@
 from django.conf import settings
+from django.contrib.postgres.indexes import GinIndex, OpClass
 from django.db import models
+from django.db.models.functions import Upper
 from django.utils import timezone
 
 
@@ -68,6 +70,12 @@ class Task(models.Model):
             models.Index(fields=["project", "due_date"], name="task_project_due_idx"),
             models.Index(fields=["project", "priority_rank"], name="task_project_priority_idx"),
             models.Index(fields=["project", "-updated_at"], name="task_project_updated_idx"),
+            # Cross-project lists ("all my tasks", newest first) walk these and stop after one page.
+            models.Index(fields=["-updated_at", "-id"], name="task_updated_idx"),
+            models.Index(fields=["-created_at", "-id"], name="task_created_idx"),
+            # Substring search: Django compiles icontains to UPPER(col) LIKE UPPER('%term%').
+            GinIndex(OpClass(Upper("title"), name="gin_trgm_ops"), name="task_title_trgm_idx"),
+            GinIndex(OpClass(Upper("description"), name="gin_trgm_ops"), name="task_description_trgm_idx"),
         ]
 
     def __str__(self) -> str:

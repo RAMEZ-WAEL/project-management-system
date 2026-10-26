@@ -4,6 +4,58 @@ Newest checkpoint first. Each entry: what changed, commands actually run, result
 
 ---
 
+## Checkpoint 2 — Complete application, verified (2026-10-26)
+
+**Phase:** 8 complete. All acceptance criteria in the brief are met with evidence below.
+
+### What changed since checkpoint 1
+- **Frontend** (`frontend/`): React SPA covering every workflow — auth, org switcher and members,
+  projects, Kanban board (drag-and-drop + keyboard "Move to", optimistic updates), task list with
+  URL-synced filters/sort/pagination, task detail (inline edit, 409 conflict banner, comments,
+  history), dashboards, notifications, audit log, account settings; responsive with a mobile drawer.
+- **E2E** (`frontend/e2e`, `scripts/e2e.sh`): 12 Playwright specs on a disposable `pms_e2e` DB.
+- **Containers**: backend image (non-root, healthcheck, collectstatic), frontend image (nginx + CSP),
+  full dev Compose stack, production overlay, `scripts/prod-smoke.sh` clean-start test.
+- **Security**: DRF upgrade (CVEs), schema now requires auth, HSTS options configurable,
+  security regression tests. See `docs/SECURITY.md`.
+- **Performance**: ordering + `pg_trgm` search indexes (migration `tasks.0002`); board column cap 100.
+- **Docs**: README, SETUP, TESTING, API, SECURITY, ADRs, skills, CI workflow.
+
+### Defects found by tests/review and fixed
+- `move` crashed without `before_id`; seeded tasks completed before creation; card link names
+  ("WEBWebsite Redesign Manager"); avatar contrast and invalid `<dl>` (axe); tab names relying on CSS
+  capitalisation; anonymous schema access; prod overlay used `!reset` instead of `!override` for ports
+  (nginx unreachable — caught by the smoke test); 6 React hook-rule violations (setState in effects,
+  ref writes in render) refactored rather than suppressed.
+- Process slip: one commit (`6ce9b42`) was made before `tsc` was clean on a test file; fixed in the
+  next commit (`d977a31`) without rewriting history.
+
+### Final verification (all run on 2026-10-26)
+| Command | Result |
+|---|---|
+| `make verify` (lint, typecheck, schema, backend tests, frontend tests, build, E2E, audits) | exit 0 |
+| └ backend pytest on PostgreSQL | 93 passed (92 % line coverage measured with `--cov`) |
+| └ Vitest | 23 passed |
+| └ Playwright | 12 passed (≥ 4 consecutive green runs on a fresh DB) |
+| └ pip-audit / npm audit | 0 known vulnerabilities / 0 vulnerabilities |
+| `make smoke-prod` | ALL CHECKS PASSED (empty DB → prod settings → nginx → register/org → restart) |
+| `make up` | db, backend, frontend all `healthy` |
+| Perf DB with 100 600 tasks | constant query counts; list 186→54 ms, search 258→18 ms |
+
+### Known limitations
+- No e-mail (invites by existing account only, no verification/password reset).
+- Throttling uses per-process cache; use Redis for multi-worker production.
+- Chromium-only E2E; CI workflow written but never executed on GitHub (nothing pushed).
+- Project member picker loads at most 100 org members.
+- Notifications are polled every 30 s (no websockets).
+
+### Next recommended actions
+1. Push to a remote (with approval) so the CI workflow actually runs.
+2. E-mail invitations + password reset (removes the account-enumeration trade-off).
+3. Shared cache for throttling; restrict `/admin/` at the proxy.
+
+---
+
 ## Checkpoint 1 — Backend foundation (2026-10-26)
 
 **Phase:** 2 complete (backend + database). Next: Phase 3 (frontend).

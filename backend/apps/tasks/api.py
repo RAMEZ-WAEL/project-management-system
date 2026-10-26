@@ -21,7 +21,7 @@ from . import services
 from .models import OPEN_STATUSES, Comment, Priority, Status, Task
 
 KEY_RE = re.compile(r"^([A-Za-z][A-Za-z0-9]{1,9})-(\d+)$")
-BOARD_COLUMN_LIMIT = 200
+BOARD_COLUMN_LIMIT = 100
 
 
 class TaskSerializer(serializers.ModelSerializer):

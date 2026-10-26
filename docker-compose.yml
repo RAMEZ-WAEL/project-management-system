@@ -9,6 +9,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-pms}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     ports:
+      # Host tools (make run / test-backend) connect here; containers use db:5432.
       - "127.0.0.1:${POSTGRES_PORT:-5472}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -18,5 +19,50 @@ services:
       timeout: 5s
       retries: 20
 
+  backend:
+    build: ./backend
+    command: sh -c "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.dev
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
+      POSTGRES_DB: ${POSTGRES_DB:-pms}
+      POSTGRES_USER: ${POSTGRES_USER:-pms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+    volumes:
+      - ./backend:/app
+    ports:
+      - "127.0.0.1:${PMS_BACKEND_PORT:-8020}:8000"
+    depends_on:
+      db: {condition: service_healthy}
+
+  frontend:
+    image: node:22-alpine
+    # node_modules live in a named volume next to the bind-mounted source (not inside it), so Docker
+    # never creates a root-owned frontend/node_modules on the host.
+    working_dir: /workspace/frontend
+    command: >-
+      sh -c "cp package.json package-lock.json /workspace/ && cd /workspace && npm ci --no-audit --no-fund &&
+      cd frontend && ../node_modules/.bin/vite --host 0.0.0.0 --port 5193 --strictPort"
+    environment:
+      VITE_API_PROXY_TARGET: http://backend:8000
+      VITE_CACHE_DIR: /workspace/node_modules/.vite
+    volumes:
+      - ./frontend:/workspace/frontend
+      - frontend_node_modules:/workspace/node_modules
+    ports:
+      - "127.0.0.1:${PMS_FRONTEND_PORT:-5193}:5193"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:5193/"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    depends_on:
+      backend: {condition: service_healthy}
+
 volumes:
   pgdata:
+  frontend_node_modules:

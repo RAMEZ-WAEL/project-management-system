@@ -1,0 +1,44 @@
+# Project Management System
+
+A multi-tenant project and task tracker: organizations, teams, projects, a Kanban board, task lists
+with search/filter/sort, comments, activity history, notifications, dashboards and an append-only
+audit log — with authorization enforced on the server and verified by tests.
+
+**Stack:** Django 5.2 · Django REST Framework 3.18 · PostgreSQL 16 · React 19 · TypeScript ·
+TanStack Query · React Router · Tailwind CSS · Vitest · Playwright · Docker Compose.
+
+## Quick start
+
+```bash
+cp .env.example .env            # then replace the placeholder password and secret key
+make venv                       # backend virtualenv (Python 3.12)
+cd frontend && npm ci && cd ..  # frontend dependencies
+make infra migrate seed         # PostgreSQL in Docker, schema, demo data
+make run                        # API on http://127.0.0.1:8020
+cd frontend && npm run dev      # app on http://localhost:5193
+```
+
+Sign in as `alice@example.com` with password `Demo-Passw0rd!` (local demo data only; override with
+`DEMO_PASSWORD`). Or run everything in containers with `make up`. Details: [docs/SETUP.md](docs/SETUP.md).
+
+## Features
+
+| Area | What you get |
+|---|---|
+| Accounts | Register, sign in/out, profile, password change (other sessions logged out), login throttling |
+| Organizations | Multiple orgs per user, owner/admin/member roles, add/remove members, leave, last-owner protection |
+| Projects | Create, edit, archive/restore (read-only when archived), project roles manager/contributor/viewer, labels |
+| Tasks | Keys like `WEB-12`, status workflow with allowed transitions, priority, multiple assignees, labels, due dates |
+| Board | Kanban columns with drag-and-drop and a keyboard-accessible "Move to" control, filters, optimistic updates |
+| List | Server-side search (title, description or key), filters, sortable columns, pagination, URL-shareable state |
+| Collaboration | Comments (edit/delete rules), per-task history, notifications for assignment/comment/status/membership |
+| Insight | Org and project dashboards: status/priority breakdowns, 14-day completion trend, workload, overdue |
+| Governance | Append-only audit log (DB trigger), visible to org owners/admins |
+| Safety | Optimistic concurrency (409 on stale edits), row locks for numbering/moves/membership invariants |
+
+## Documentation
+
+- [Architecture, data model, permission matrix, business rules](docs/ARCHITECTURE.md)
+- [Setup and running](docs/SETUP.md) · [Testing and verification results](docs/TESTING.md)
+- [API guide](docs/API.md) (+ generated [OpenAPI schema](docs/openapi.yaml))
+- [Security review](docs/SECURITY.md) · [Decision records](docs/adr/) · [Progress log](docs/PROGRESS.md)
