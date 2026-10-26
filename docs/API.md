@@ -15,6 +15,8 @@ Session cookie (`pms_session`, HttpOnly, SameSite=Lax) plus CSRF:
 | POST | `/auth/logout/` | 204 |
 | GET/PATCH | `/auth/me/` | profile; only `full_name` is writable |
 | POST | `/auth/password/` | `{current_password, new_password}`; other sessions are logged out |
+| POST | `/auth/password-reset/` | `{email}` → 202 with the same message whether or not the account exists; 503 if e-mail is not configured or delivery failed; throttled per IP and per address |
+| POST | `/auth/password-reset/confirm/` | `{uid, token, new_password}` from the e-mailed link → 204; single use, expires after 1 h, logs out all sessions |
 
 ## Conventions
 - **Pagination**: `?page=&page_size=` (default 25, max 100) → `{count, next, previous, results}`.
@@ -28,6 +30,7 @@ Session cookie (`pms_session`, HttpOnly, SameSite=Lax) plus CSRF:
 | 404 | Missing **or not visible to you** (no existence leaks across tenants) |
 | 409 `conflict` | Stale `version` on a task update |
 | 429 | Throttled (`Retry-After` header) |
+| 503 `unavailable` | Feature needs configuration that is missing (password reset without SMTP) |
 
 ## Resources
 | Method | Path | Who |
@@ -57,6 +60,9 @@ Session cookie (`pms_session`, HttpOnly, SameSite=Lax) plus CSRF:
 | GET | `/notifications/` (`?unread=true`), `/notifications/unread-count/` | yours only |
 | POST | `/notifications/{id}/read/`, `/notifications/read-all/` | yours only |
 | GET | `/health/` | public; checks the database |
+
+`/admin/` (Django admin, staff only) is enabled in development and **off by default in production**
+(`DJANGO_ADMIN_ENABLED`); its login is throttled.
 
 ### Task list filters
 `project`, `organization`, `status` (repeatable), `priority` (repeatable), `assignee` (`me`, `none` or

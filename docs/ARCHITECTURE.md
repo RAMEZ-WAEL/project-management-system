@@ -24,7 +24,8 @@ Browser ──► Vite dev server :5193 / nginx (prod)
 | Notifications | `backend/apps/notifications` | Persisted per-recipient notifications, created inside the same transaction as the event |
 | Dashboard | `backend/apps/dashboard` | Aggregate queries (single grouped queries, no N+1) |
 
-There is no background worker or cache: every side effect (activity, notifications) is written
+There is no background worker or separate cache service (rate-limit counters use a PostgreSQL-backed
+Django cache — [ADR 0006](adr/0006-shared-throttle-state-and-proxy-trust.md)): every side effect (activity, notifications) is written
 synchronously in the originating transaction, so it is never lost and never observed half-done.
 See [ADR 0003](adr/0003-synchronous-side-effects.md).
 
@@ -97,6 +98,11 @@ Business rules:
   silently overwriting a concurrent edit.
 - Out-of-scope objects return **404** (no existence leak); in-scope objects with insufficient role
   return **403**.
+
+## Account recovery
+Password reset uses signed, single-use, 1-hour tokens and configurable e-mail delivery
+([ADR 0007](adr/0007-password-reset-without-assumed-email.md)). The request endpoint never reveals
+whether an address has an account; production enables it only when SMTP is configured.
 
 ## Notification rules
 

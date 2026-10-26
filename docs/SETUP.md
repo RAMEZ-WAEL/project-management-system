@@ -12,14 +12,22 @@ Replace `POSTGRES_PASSWORD` and `DJANGO_SECRET_KEY` (e.g. `python3 -c "import se
 `.env` is git-ignored. Ports default to 5472 (db), 8020 (API), 5193 (SPA), chosen to avoid other local
 projects; change them in `.env` if needed.
 
-| Variable | Purpose |
-|---|---|
-| `POSTGRES_*` | Database name/user/password; `POSTGRES_PORT` is the host port of the Compose database |
-| `DJANGO_SETTINGS_MODULE` | `config.settings.dev` locally; `config.settings.prod` in production |
-| `DJANGO_SECRET_KEY` | Required (≥ 50 chars) in production |
-| `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS` | Host/origin allow-lists |
-| `DEMO_PASSWORD` | Password for seeded demo users (default `Demo-Passw0rd!`) |
-| `THROTTLE_LOGIN_IP`, `THROTTLE_LOGIN_EMAIL`, `THROTTLE_REGISTER` | Rate limits (defaults 30/min, 10/min, 20/hour) |
+| Variable | Required | Purpose |
+|---|---|---|
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | yes | Database credentials |
+| `POSTGRES_HOST`, `POSTGRES_PORT` | yes (host tools) | Where host-run commands reach the database (`localhost:5472`) |
+| `DJANGO_SETTINGS_MODULE` | yes | `config.settings.dev` locally, `config.settings.prod` in production |
+| `DJANGO_SECRET_KEY` | prod | Random, ≥ 50 characters; production refuses to start otherwise |
+| `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS` | prod | Host / origin allow-lists |
+| `PMS_BACKEND_PORT`, `PMS_FRONTEND_PORT`, `PMS_WEB_PORT` | no | Host ports (8020, 5193; prod nginx 8090) |
+| `FRONTEND_URL` | prod with SMTP | Public SPA URL used in password-reset links |
+| `DJANGO_NUM_PROXIES` | no | Trusted proxies in front of Django (0 locally; prod overlay sets 1). See ADR 0006 |
+| `DJANGO_ADMIN_ENABLED` | no | `/admin/` on/off (dev default on, prod default off) |
+| `DJANGO_EMAIL_HOST`, `_PORT`, `_HOST_USER`, `_HOST_PASSWORD`, `_USE_TLS`, `DJANGO_DEFAULT_FROM_EMAIL` | no | SMTP for password reset. Unset → console e-mail in dev, reset disabled (503) in prod |
+| `DJANGO_SECURE_COOKIES`, `DJANGO_SSL_REDIRECT`, `DJANGO_HSTS_*` | prod | TLS-related hardening; keep cookies Secure behind HTTPS |
+| `DEMO_PASSWORD` | no | Password of seeded demo users (default `Demo-Passw0rd!`, local only) |
+| `THROTTLE_*` | no | Rate limits: login IP 30/min, login e-mail 10/min, register 20/h, reset IP 10/h, reset e-mail 3/h, admin login 10/min |
+| `PASSWORD_RESET_TIMEOUT` | no | Seconds a reset link stays valid (3600) |
 
 ## Option A — host processes + database container (fast iteration)
 ```bash
@@ -53,11 +61,20 @@ All use `DEMO_PASSWORD`. Acme Corp: `alice@` (owner), `bob@` (admin), `carol@` (
 projects), `dave@`, `erin@`, `frank@` (contributors), `grace@` (viewer). `henry@` belongs only to
 Globex Labs (useful for tenant-isolation checks). Domain: `@example.com`.
 
+## Password reset e-mails
+In development the reset e-mail (with its link) is printed to the backend's console: `make run`
+output, or `docker compose logs backend` for the Docker stack. In production configure the
+`DJANGO_EMAIL_*` variables and `FRONTEND_URL`; without them the endpoint answers 503 and the UI says
+password reset is unavailable.
+
 ## Health checks
 - API: `GET /api/v1/health/` (checks the database) — used by the backend container healthcheck.
 - nginx: `GET /healthz`. Database: `pg_isready`.
 
 ## Troubleshooting
+- `relation "pms_cache" does not exist` → run `make migrate` (migration `common.0001` creates the
+  shared throttle cache table).
+- Login suddenly answers 429 → you hit a rate limit; wait a minute (limits are shared by all workers).
 - Tests unexpectedly use dev settings → run them through `make test-backend` (it forces
   `config.settings.test`; `.env` exports the dev module and pytest-django prefers the env var).
 - Port already in use → change the `PMS_*`/`POSTGRES_PORT` values in `.env`.

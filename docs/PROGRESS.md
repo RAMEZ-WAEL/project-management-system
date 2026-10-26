@@ -4,6 +4,27 @@ Newest checkpoint first. Each entry: what changed, commands actually run, result
 
 ---
 
+## Checkpoint 5 — Release hardening (in progress, 2026-10-26)
+
+Done and committed: `f05cc98` shared PostgreSQL-backed throttle cache + `DJANGO_NUM_PROXIES` (forged
+X-Forwarded-For no longer bypasses per-IP limits — reproduced first, then fixed), admin off in prod and
+login-throttled; `e313694` password reset (enumeration-safe, single-use 1 h tokens, 503 without SMTP);
+`dd5cb99` server-side member picker search, dragend fix. Docs: `.env.example`, ADR 0006/0007, SETUP,
+API, ARCHITECTURE. Note: `f05cc98` alone fails the new smoke reset check; `e313694` completes it.
+
+Verified: `make verify` exit 0 (108 backend, 27 frontend, 14 E2E passed, 0 vulnerabilities);
+`make smoke-prod` ALL CHECKS PASSED (admin 404, reset 503, XFF-spoof throttled via nginx).
+
+GitHub: `gh` authenticated as RAMEZ-WAEL with scopes `repo`, `read:org` — **missing `workflow`**, which
+GitHub requires to push `.github/workflows/ci.yml`. No repo named project-management-system exists.
+
+### Next actions
+2. Owner runs `gh auth refresh -h github.com -s workflow`.
+3. `gh repo create RAMEZ-WAEL/project-management-system --private --source . --remote origin`,
+   set Actions to read-only default token, push `main`, watch CI with `gh run watch`.
+
+---
+
 ## Checkpoint 4 — Pre-publication review (2026-10-26)
 
 **Scope:** make the repository safe to publish; no features, no remote operations, no history rewrite.
