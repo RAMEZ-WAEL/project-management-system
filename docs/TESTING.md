@@ -22,6 +22,9 @@
 - **Concurrency**: parallel task creation (unique sequential numbers), parallel edits with the same
   version (exactly one wins, others 409), owners demoting each other (≥ 1 owner survives), parallel
   board moves (dense positions).
+- **Password reset**: identical answers for unknown addresses, inactive accounts, single use, expiry,
+  weak passwords, throttling, disabled without SMTP, delivery failure → 503; E2E reads the real e-mail
+  file and follows its link.
 - **Security regressions**: CSRF on login and authenticated writes, session rotation on login,
   deactivated users lose sessions, password change logs out other sessions, throttling, headers,
   schema requires auth, input size limits.
@@ -37,14 +40,14 @@
 E2E uses its own database, `pms_e2e`, which `scripts/e2e.sh` drops and recreates on every run; the
 dev database is never touched.
 
-## Latest verified results (2026-10-26)
+## Latest verified results (2026-10-27)
 | Command | Result |
 |---|---|
-| `make test-backend` | 93 passed |
-| `pytest --cov` | 92 % line coverage of `backend/apps` (migrations/tests excluded) |
-| `make test-frontend` | 23 passed |
-| `make test-e2e` | 12 passed (repeated runs, fresh database each time) |
-| `make smoke-prod` | all checks passed |
+| `make test-backend` | 108 passed |
+| `pytest --cov` | 93 % line coverage of `backend/apps` (migrations/tests excluded) |
+| `make test-frontend` | 27 passed |
+| `make test-e2e` | 14 passed (repeated runs, fresh database each time) |
+| `make smoke-prod` | all checks passed (incl. admin off, reset 503 without SMTP, forged X-Forwarded-For throttled through nginx) |
 | `make lint`, `make typecheck`, `make schema`, `make build` | clean |
 | `pip-audit`, `npm audit` | 0 known vulnerabilities |
 

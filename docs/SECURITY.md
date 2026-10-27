@@ -1,4 +1,4 @@
-# Security review (Phase 6, 2026-10-26)
+# Security review (Phase 6 2026-10-26; release hardening 2026-10-27)
 
 ## Tools actually run
 | Tool | Result |
@@ -19,6 +19,10 @@ Limitations: no DAST scanner, fuzzing or container image CVE scan was run; Playw
 | DRF 3.17.2 CVEs (Accept-header parsing cost, upload memory limit bypass, TokenProxy) | Upgraded to 3.18.2 |
 | OpenAPI schema served to anonymous users (drf-spectacular default) | `SERVE_PERMISSIONS = IsAuthenticated`; regression test |
 | Avatar text contrast below WCAG AA | Darker palette |
+| Rate-limit counters were per process, so N workers allowed N× the attempts | PostgreSQL-backed shared cache (ADR 0006); test reads the counter from a separate cache handle |
+| Per-IP limits trusted the client-supplied `X-Forwarded-For`; rotating it bypassed them (reproduced before fixing) | Header ignored unless `DJANGO_NUM_PROXIES` trusts a proxy; prod trusts only the bundled nginx. Unit test + prod smoke test through nginx |
+| `/admin/` login had no rate limit and was routed in production | Off by default in prod (`DJANGO_ADMIN_ENABLED`); login throttled per IP and username |
+| No account recovery | Password reset: enumeration-safe answers, single-use 1 h tokens, per-IP and per-address throttles, all sessions logged out, audited; 503 instead of false success when mail is missing or fails (ADR 0007) |
 
 ## Controls in place
 - **Object-level authorization** in one module (`access.py`); every view resolves objects through it.
@@ -43,10 +47,13 @@ Limitations: no DAST scanner, fuzzing or container image CVE scan was run; Playw
   all dev ports bound to 127.0.0.1.
 
 ## Accepted risks / recommendations
-- **Account enumeration**: registration reports "email already exists", and org admins learn whether
-  an email has an account when adding members. Accepted for usability; an invitation-by-email flow
-  would remove it.
-- **Throttle storage** is per-process (LocMem). With several gunicorn workers/instances the effective
-  limit multiplies; use a shared cache (Redis) in production.
-- **Django admin** (`/admin/`) is not throttled; restrict it at the proxy or disable it in production.
-- No e-mail verification or password-reset flow (no mail infrastructure in scope).
+- **Registration enumeration**: sign-up says "email already exists", and org admins learn whether an
+  e-mail has an account when adding members. Password reset does not leak this. Removing it needs
+  verified-e-mail sign-up and invitations, which need a real mail service (not available here).
+- **No e-mail verification or invitations**: not implemented (ADR 0007). Password reset in production
+  requires SMTP settings; without them it answers 503.
+- **Proxy trust must match the deployment**: with extra proxies (CDN, load balancer) in front of nginx,
+  raise `DJANGO_NUM_PROXIES`, or per-IP limits will see the proxy's address.
+- **Admin**: if enabled in production, also restrict it by network at the proxy.
+- Not run: DAST scanning, fuzzing, container image CVE scanning. Passing these checks does not prove
+  the application is free of vulnerabilities.

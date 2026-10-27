@@ -19,13 +19,13 @@ cd frontend && npm run dev      # app on http://localhost:5193
 ```
 
 Sign in as `alice@example.com` with password `Demo-Passw0rd!` (local demo data only; override with
-`DEMO_PASSWORD`). Or run everything in containers with `make up`. Details: [docs/SETUP.md](docs/SETUP.md).
+`DEMO_PASSWORD`). Password-reset e-mails are printed to the backend console in development. Or run everything in containers with `make up`. Details: [docs/SETUP.md](docs/SETUP.md).
 
 ## Features
 
 | Area | What you get |
 |---|---|
-| Accounts | Register, sign in/out, profile, password change (other sessions logged out), login throttling |
+| Accounts | Register, sign in/out, profile, password change and e-mailed password reset (other sessions logged out), rate limits shared across processes |
 | Organizations | Multiple orgs per user, owner/admin/member roles, add/remove members, leave, last-owner protection |
 | Projects | Create, edit, archive/restore (read-only when archived), project roles manager/contributor/viewer, labels |
 | Tasks | Keys like `WEB-12`, status workflow with allowed transitions, priority, multiple assignees, labels, due dates |
@@ -33,7 +33,7 @@ Sign in as `alice@example.com` with password `Demo-Passw0rd!` (local demo data o
 | List | Server-side search (title, description or key), filters, sortable columns, pagination, URL-shareable state |
 | Collaboration | Comments (edit/delete rules), per-task history, notifications for assignment/comment/status/membership |
 | Insight | Org and project dashboards: status/priority breakdowns, 14-day completion trend, workload, overdue |
-| Governance | Append-only audit log (DB trigger), visible to org owners/admins |
+| Governance | Append-only audit log (DB trigger), visible to org owners/admins; admin site off in production by default |
 | Safety | Optimistic concurrency (409 on stale edits), row locks for numbering/moves/membership invariants |
 
 ## Documentation
