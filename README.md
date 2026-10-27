@@ -18,8 +18,11 @@ make run                        # API on http://127.0.0.1:8020
 cd frontend && npm run dev      # app on http://localhost:5193
 ```
 
-Sign in as `alice@example.com` with password `Demo-Passw0rd!` (local demo data only; override with
-`DEMO_PASSWORD`). Password-reset e-mails are printed to the backend console in development. Or run everything in containers with `make up`. Details: [docs/SETUP.md](docs/SETUP.md).
+Sign in as `alice@example.com` with password `Demo-Passw0rd!` — the `0` in `Passw0rd` is the
+**digit zero**; copy-paste it to be safe. This is local demo data only; `DEMO_PASSWORD` overrides it, but
+only when the seed runs for the first time. If the demo login fails, see
+[Troubleshooting](docs/SETUP.md#troubleshooting). Password-reset e-mails are printed to the backend
+console in development. Or run everything in containers with `make up`. Details: [docs/SETUP.md](docs/SETUP.md).
 
 ## Features
 

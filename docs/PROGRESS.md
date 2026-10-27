@@ -4,6 +4,27 @@ Newest checkpoint first. Each entry: what changed, commands actually run, result
 
 ---
 
+## Checkpoint 6 — Demo login report diagnosed (2026-10-27)
+
+Report: local demo login showed "Invalid email or password."
+- App at :5193 → Docker backend (`config.settings.dev`) → database `pms`. `alice@example.com` exists,
+  active, usable password; `check_password("Demo-Passw0rd!")` is True for all 8 demo users; no password
+  change/reset was ever audited.
+- Backend log: one failed `POST /api/v1/auth/login/` at 2026-10-27 12:45:20, 403, **70 bytes** — the
+  size of the `authentication_failed` body (CSRF rejection is 120 bytes; throttling is 429).
+- Documented credentials verified working via API (200) and UI (lands on Acme Corp). The letter-o
+  variant `Demo-Password!` reproduces the reported message exactly.
+- Root cause: submitted credentials did not match; the password's digit zero is easily read as "o"
+  and the docs did not say so. The typed value cannot be recovered (passwords are never logged).
+- Fix: README/SETUP state the zero explicitly, explain that `make seed` only sets passwords on first
+  run, and add a non-destructive recovery (`manage.py changepassword`); a development-only login hint
+  (absent from the production bundle — verified) shows the demo login in monospace.
+- Checks: typecheck, lint, 27 unit tests, production build, 14 E2E passed. No data changed.
+- Noted, not changed: DRF trims surrounding whitespace from password fields at registration and login
+  consistently; switching to exact passwords could lock out any account created with edge spaces.
+
+---
+
 ## Checkpoint 5 — Hardened and released to a private GitHub repository (2026-10-27)
 
 ### Work completed

@@ -57,7 +57,9 @@ Requires `DJANGO_SECRET_KEY`; terminate TLS in front of nginx and keep `DJANGO_S
 `make smoke-prod` exercises this configuration from an empty database in a disposable Compose project.
 
 ## Demo accounts (seeded)
-All use `DEMO_PASSWORD`. Acme Corp: `alice@` (owner), `bob@` (admin), `carol@` (manager of all
+All use the password `Demo-Passw0rd!` (digit **zero** in `Passw0rd`), or the value of `DEMO_PASSWORD`
+if it was set the first time `make seed` ran. `make seed` is idempotent: once "Acme Corp" exists it
+changes nothing, so a later change to `DEMO_PASSWORD` does not update existing accounts. Acme Corp: `alice@` (owner), `bob@` (admin), `carol@` (manager of all
 projects), `dave@`, `erin@`, `frank@` (contributors), `grace@` (viewer). `henry@` belongs only to
 Globex Labs (useful for tenant-isolation checks). Domain: `@example.com`.
 
@@ -72,6 +74,13 @@ password reset is unavailable.
 - nginx: `GET /healthz`. Database: `pg_isready`.
 
 ## Troubleshooting
+- **Demo login says "Invalid email or password."** The account exists but the password did not match:
+  1. Type `Demo-Passw0rd!` exactly — digit zero, capital D and P, trailing `!` (copy-paste is safest).
+  2. If it still fails, the database was probably seeded with a different `DEMO_PASSWORD`. Set a new
+     password without touching any data:
+     `docker compose exec backend python manage.py changepassword alice@example.com`
+     (host setup: `cd backend && .venv/bin/python manage.py changepassword alice@example.com` with `.env` loaded).
+  3. Too many failures answer **429** instead; wait a minute.
 - `relation "pms_cache" does not exist` → run `make migrate` (migration `common.0001` creates the
   shared throttle cache table).
 - Login suddenly answers 429 → you hit a rate limit; wait a minute (limits are shared by all workers).
