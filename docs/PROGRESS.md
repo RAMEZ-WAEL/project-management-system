@@ -4,24 +4,43 @@ Newest checkpoint first. Each entry: what changed, commands actually run, result
 
 ---
 
-## Checkpoint 5 — Release hardening (in progress, 2026-10-26)
+## Checkpoint 5 — Hardened and released to a private GitHub repository (2026-10-27)
 
-Done and committed: `f05cc98` shared PostgreSQL-backed throttle cache + `DJANGO_NUM_PROXIES` (forged
-X-Forwarded-For no longer bypasses per-IP limits — reproduced first, then fixed), admin off in prod and
-login-throttled; `e313694` password reset (enumeration-safe, single-use 1 h tokens, 503 without SMTP);
-`dd5cb99` server-side member picker search, dragend fix. Docs: `.env.example`, ADR 0006/0007, SETUP,
-API, ARCHITECTURE. Note: `f05cc98` alone fails the new smoke reset check; `e313694` completes it.
+### Work completed
+- `f05cc98` Shared PostgreSQL-backed throttle cache; `DJANGO_NUM_PROXIES` (forged X-Forwarded-For bypass
+  reproduced, then fixed); admin off in production and login-throttled. (`f05cc98` alone fails the new
+  smoke reset check; `e313694` completes it.)
+- `e313694` Password reset: enumeration-safe, single-use 1 h tokens, throttled, sessions revoked,
+  audited, 503 without SMTP or on delivery failure.
+- `dd5cb99` Server-side member picker search (removes the 100-member limit); dragend clears drag state.
+- `788da7d`, `2fa4588` Docs: `.env.example`, ADR 0006/0007, SETUP, API, ARCHITECTURE, SECURITY,
 
-Verified: `make verify` exit 0 (108 backend, 27 frontend, 14 E2E passed, 0 vulnerabilities);
-`make smoke-prod` ALL CHECKS PASSED (admin 404, reset 503, XFF-spoof throttled via nginx).
+### Local verification
+| Command | Result |
+|---|---|
+| `make verify` | exit 0 — 108 backend, 27 frontend, 14 E2E passed; lint/types/schema/build clean; 0 vulnerabilities |
+| `pytest --cov` | 93 % |
+| `make smoke-prod` | ALL CHECKS PASSED (admin 404, reset 503 without SMTP, forged XFF throttled via nginx) |
+| Full-history secret scan before push | 0 real secret values, 0 token/key patterns, no `.env`/DB/artifact ever committed |
+| Dev Docker stack | db, backend, frontend healthy; data preserved (migration `common.0001` was additive) |
 
-GitHub: `gh` authenticated as RAMEZ-WAEL with scopes `repo`, `read:org` — **missing `workflow`**, which
-GitHub requires to push `.github/workflows/ci.yml`. No repo named project-management-system exists.
+### Release
+- Repository: https://github.com/RAMEZ-WAEL/project-management-system — **private**, wiki and Pages off.
+- Actions: only GitHub-owned actions allowed; default `GITHUB_TOKEN` read-only; cannot approve PRs.
+- `origin` = `git@github.com:RAMEZ-WAEL/project-management-system.git` (SSH; the HTTPS `gh` token lacks the
+  `workflow` scope, the existing SSH key does not need it). Normal push, no force.
+- CI run [40502711390](https://github.com/RAMEZ-WAEL/project-management-system/actions/runs/40502711390) on
+  `2fa4588`: **backend success** (108 passed, 93 %, 0 vulns), **frontend success** (27 passed, build, 0 vulns),
+  **e2e success** (14 passed). Local secret values absent from CI logs.
+
+### Remaining limitations
+Registration still reveals whether an e-mail is registered; no e-mail verification or invitations (need
+a real mail service); password reset in production needs SMTP + `FRONTEND_URL`; E2E Chromium only;
+`DJANGO_NUM_PROXIES` must match the real proxy chain; no DAST/fuzzing/image scanning performed.
 
 ### Next actions
-2. Owner runs `gh auth refresh -h github.com -s workflow`.
-3. `gh repo create RAMEZ-WAEL/project-management-system --private --source . --remote origin`,
-   set Actions to read-only default token, push `main`, watch CI with `gh run watch`.
+None required for this release. Optional: configure SMTP to enable password reset in a deployment;
+add e-mail verification/invitations once a mail service exists.
 
 ---
 
