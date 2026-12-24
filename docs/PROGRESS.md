@@ -8,6 +8,17 @@ Newest checkpoint first. Each entry: what changed, commands actually run, result
 
 ---
 
+## Checkpoint 8 — Robustness review (2026-12-24)
+
+- Read all of the code again as a reviewer and tested the running app by hand and with generated requests. 19 findings, each with a
+  test that failed first; the list is in [TESTING.md](TESTING.md#robustness-review-2026-12-24).
+- New shared pieces: `StableOrderingFilter` (backend), `useTaskSaver`, `usePageFallback`, `Tabs`, `SavedFields`, `ErrorBoundary` (frontend).
+- Demo data: people have read all but their latest four notifications. Screenshots retaken (the old dashboard showed totals affected by R3).
+- Checks: backend 141 passed (93 % coverage), frontend 28 passed, E2E 32 passed, `ruff`, `eslint`, `prettier`, `tsc`, build and OpenAPI
+  validation clean, no pending migrations. `make smoke-prod` was not run locally (no Docker here); CI covers it.
+
+---
+
 ## Checkpoint 7 — Portfolio presentation (2026-12-24)
 
 - Board: task keys such as `MOB-14` no longer wrap on narrow cards.

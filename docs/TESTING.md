@@ -40,14 +40,15 @@
 E2E uses its own database, `pms_e2e`, which `scripts/e2e.sh` drops and recreates on every run; the
 dev database is never touched.
 
-## Latest verified results (2026-10-27)
+## Latest verified results (2026-12-24)
 | Command | Result |
 |---|---|
-| `make test-backend` | 108 passed |
+| `make test-backend` | 141 passed |
 | `pytest --cov` | 93 % line coverage of `backend/apps` (migrations/tests excluded) |
-| `make test-frontend` | 27 passed |
-| `make test-e2e` | 14 passed (repeated runs, fresh database each time) |
-| `make smoke-prod` | all checks passed (incl. admin off, reset 503 without SMTP, forged X-Forwarded-For throttled through nginx) |
+| `make test-frontend` | 28 passed |
+| `make test-e2e` | 32 passed (fresh database each time) |
+| Schemathesis (generated API requests, as an organization owner) | 2,687 requests, no 5xx answer |
+| `make smoke-prod` (2026-10-27, needs Docker) | all checks passed (incl. admin off, reset 503 without SMTP, forged X-Forwarded-For throttled through nginx) |
 | `make lint`, `make typecheck`, `make schema`, `make build` | clean |
 | `pip-audit`, `npm audit` | 0 known vulnerabilities |
 
@@ -55,6 +56,33 @@ Performance check (disposable database with 100 600 tasks): constant query count
 default task list 54 ms (186 ms before the ordering index), search 18 ms (258 ms before the trigram
 indexes), org dashboard 338 ms, board 241 ms measured with the earlier 200-cards-per-column cap (since
 lowered to 100; not re-measured). Dev server, single warm run each.
+
+## Robustness review (2026-12-24)
+
+The code was read again as a reviewer would, and every suspicion was written down as a test first. These are the ones that
+failed. The tests are `backend/tests/test_robustness.py` (B) and `frontend/e2e/regressions.spec.ts` (E).
+
+| # | Finding | Effect | Test |
+|---|---|---|---|
+| R1 | Removing someone from the organization while they were being added to a project | They kept access to the project without being a member of the organization | B |
+| R2 | Creating a task for someone who was losing access at that moment | A task assigned to a person who cannot open it | B |
+| R3 | The dashboard joined assignees while counting | A task with two assignees was counted twice in "total", "open", "done" and "overdue" | B |
+| R4 | The member count joined the reader's own membership | "1 people in Acme Corp" for a team of seven | B |
+| R5 | Typing a due date saved every intermediate value | The year 2031 was stored as 0002 after the first key, and the input was closed | E |
+| R6 | Text being edited was saved on top of the newest version, even if the page had refreshed in the background | Somebody else's description was replaced without a warning. Now both texts are shown first | E |
+| R7 | Two quick edits by one person carried the same version | "Someone else changed this task" although nobody had | E |
+| R8 | Lists sorted by a column with equal values had no fixed order | Pages repeated some tasks and skipped others | B |
+| R9 | A deactivated person on a task | Every later change of the assignees was refused | B |
+| R10 | An admin demoted to member kept tasks in projects they could no longer open | Invisible assignments | B |
+| R11 | Notifications stayed readable after access to a project was taken away | They quote task titles and comments | B |
+| R12 | Only 100 comments and 50 history entries were shown, without a hint that there are more | Later comments could not be read | E |
+| R13 | A manager who left a project stayed on a "not found" page | The refresh of the project removed the screen before it could move on | E |
+| R14 | The member picker could add a person that a new search had hidden | Wrong person added | E |
+| R15 | JSON that is not an object, `?assignee=²`, an empty `PATCH`, ids beyond 64 bits | 500 | B |
+| R16 | Spaces at the start or end of a password were dropped silently | A different password than the one chosen was stored | B |
+| R17 | The current password could be guessed without a limit from an open session | Rate limited | B |
+| R18 | The board, wider than the screen, scrolled the whole page sideways; names and titles were cut to two letters on phones | Fixed, and checked on every page at two widths | E |
+| R19 | A server that is down looked like being signed out; an error in one screen left a blank page | A message with a way back | E |
 
 ## Limitations
 - E2E runs in Chromium only.

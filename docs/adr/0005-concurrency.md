@@ -11,5 +11,9 @@
 - Membership invariants ("last owner", "last manager"): lock the membership rows of the
   organization/project before checking and changing them.
 
+- One lock order everywhere (2026-12-24): project row → organization memberships → project memberships → task rows. Taking
+  access away (removing or demoting a member) locks all projects of the organization first, so it cannot overlap with adding
+  the same person to a project or assigning them a task.
+
 ## Consequences
 These paths are covered by multi-connection tests that run against real PostgreSQL.
