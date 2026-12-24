@@ -3,6 +3,7 @@ import { Pagination } from '../components/Pagination';
 import { Avatar, EmptyState, ErrorState, Field, LoadingState, PageHeader, Select } from '../components/ui';
 import { describeEvent, formatDateTime } from '../lib/format';
 import { useCurrentOrg } from '../lib/org';
+import { usePageFallback } from '../lib/usePageFallback';
 import { useUrlState } from '../lib/useUrlState';
 
 const ACTIONS = [
@@ -20,6 +21,7 @@ export function AuditPage() {
   const [state, set] = useUrlState(['action', 'page'] as const);
   const page = Number(state.page) || 1;
   const log = useAuditLog(orgId, { action: state.action, page, page_size: 50 });
+  const steppingBack = usePageFallback(log.error, page, (n) => set({ page: String(n) }));
 
   return (
     <>
@@ -40,7 +42,7 @@ export function AuditPage() {
           )}
         </Field>
       </div>
-      {log.isLoading ? (
+      {log.isLoading || steppingBack ? (
         <LoadingState />
       ) : log.error ? (
         <ErrorState error={log.error} onRetry={() => log.refetch()} />
@@ -48,7 +50,19 @@ export function AuditPage() {
         <EmptyState title="No events" />
       ) : (
         <>
-          <div className="overflow-x-auto rounded-lg bg-white shadow-xs ring-1 ring-slate-200">
+          {/* On phones the four columns do not fit; the sentence and the time are what people read. */}
+          <ul className="divide-y divide-slate-100 rounded-lg bg-white shadow-xs ring-1 ring-slate-200 md:hidden">
+            {log.data.results.map((e) => (
+              <li key={e.id} className="flex gap-3 px-4 py-3 text-sm">
+                <Avatar name={e.actor.full_name} size="sm" />
+                <p className="min-w-0 flex-1 break-words text-slate-800">
+                  <span className="font-medium text-slate-900">{e.actor.full_name}</span> {describeEvent(e)}
+                  <span className="block text-xs text-slate-500">{formatDateTime(e.created_at)}</span>
+                </p>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto rounded-lg bg-white shadow-xs ring-1 ring-slate-200 md:block">
             <table className="min-w-full divide-y divide-slate-200 text-sm">
               <caption className="sr-only">Audit events</caption>
               <thead className="bg-slate-50 text-left text-slate-600">

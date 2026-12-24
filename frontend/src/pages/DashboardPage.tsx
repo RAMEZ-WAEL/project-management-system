@@ -149,7 +149,7 @@ function MyTasks({ data, orgId }: { data: Dashboard; orgId: number }) {
             <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
               <Link
                 to={`/o/${orgId}/tasks/${t.id}`}
-                className="min-w-0 flex-1 truncate font-medium text-slate-900 hover:text-indigo-700"
+                className="min-w-0 flex-1 basis-full truncate font-medium text-slate-900 hover:text-indigo-700 sm:basis-0"
               >
                 <span className="mr-2 font-mono text-xs text-slate-500">{t.key}</span>
                 {t.title}

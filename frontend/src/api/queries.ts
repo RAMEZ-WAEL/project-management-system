@@ -1,4 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { api } from './client';
 import type {
@@ -24,6 +30,13 @@ import type {
 } from './types';
 
 export type Filters = Record<string, string | number | boolean | undefined | null | (string | number)[]>;
+
+/** "Load more" lists: page numbers, until the server says there is no next page. */
+const byPage = {
+  initialPageParam: 1,
+  getNextPageParam: (last: { next: string | null }, pages: unknown[]) =>
+    last.next ? pages.length + 1 : undefined,
+};
 
 export const keys = {
   me: ['me'] as const,
@@ -190,7 +203,9 @@ export function useMemberMutations(orgId: number) {
     }),
     remove: useMutation({
       mutationFn: (id: number) => api<void>(`/organizations/${orgId}/members/${id}/`, { method: 'DELETE' }),
-      onSuccess: () => qc.invalidateQueries(),
+      // Not awaited: refetching a project that was just left answers 404 and replaces the screen,
+      // which would drop the caller's own "what happens next".
+      onSuccess: () => void qc.invalidateQueries(),
     }),
   };
 }
@@ -286,7 +301,9 @@ export function useProjectMemberMutations(id: number) {
     remove: useMutation({
       mutationFn: (memberId: number) =>
         api<void>(`/projects/${id}/members/${memberId}/`, { method: 'DELETE' }),
-      onSuccess: () => qc.invalidateQueries(),
+      // Not awaited: refetching a project that was just left answers 404 and replaces the screen,
+      // which would drop the caller's own "what happens next".
+      onSuccess: () => void qc.invalidateQueries(),
     }),
   };
 }
@@ -419,9 +436,11 @@ export function useMoveTask() {
 }
 
 export function useComments(taskId: number) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: keys.comments(taskId),
-    queryFn: () => api<Paginated<Comment>>(`/tasks/${taskId}/comments/`, { query: { page_size: 100 } }),
+    queryFn: ({ pageParam }) =>
+      api<Paginated<Comment>>(`/tasks/${taskId}/comments/`, { query: { page_size: 100, page: pageParam } }),
+    ...byPage,
   });
 }
 
@@ -451,9 +470,11 @@ export function useCommentMutations(taskId: number) {
 }
 
 export function useTaskActivity(taskId: number) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: keys.taskActivity(taskId),
-    queryFn: () => api<Paginated<AuditEvent>>(`/tasks/${taskId}/activity/`, { query: { page_size: 50 } }),
+    queryFn: ({ pageParam }) =>
+      api<Paginated<AuditEvent>>(`/tasks/${taskId}/activity/`, { query: { page_size: 50, page: pageParam } }),
+    ...byPage,
   });
 }
 

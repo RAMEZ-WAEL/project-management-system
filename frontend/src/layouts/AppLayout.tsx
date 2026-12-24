@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 
+import { ApiError } from '../api/client';
 import { useLogout, useMe, useOrganizations, useUnreadCount } from '../api/queries';
-import { Avatar, LoadingState, cx } from '../components/ui';
+import { Avatar, ErrorState, LoadingState, cx } from '../components/ui';
 import { isOrgAdmin } from '../lib/vocab';
 import { lastOrg, rememberOrg } from '../lib/org';
 
@@ -10,6 +11,9 @@ export function RequireAuth() {
   const me = useMe();
   const location = useLocation();
   if (me.isLoading) return <LoadingState label="Checking your session…" />;
+  // A server that is down is not the same as being signed out: say so and keep the address.
+  if (!me.data && me.error && !(me.error instanceof ApiError && me.error.status === 401))
+    return <ErrorState error={me.error} onRetry={() => me.refetch()} />;
   if (!me.data) {
     const next = location.pathname + location.search;
     return <Navigate to={`/login${next !== '/' ? `?next=${encodeURIComponent(next)}` : ''}`} replace />;

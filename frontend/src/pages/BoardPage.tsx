@@ -216,7 +216,8 @@ export function BoardPage() {
         labels={labels.data}
         showStatus={false}
       />
-      <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:mx-0 sm:px-0">
+      {/* `relative` keeps visually hidden text inside this scroll area; without it the whole page scrolls sideways. */}
+      <div className="relative -mx-4 overflow-x-auto px-4 pb-4 sm:mx-0 sm:px-0">
         <div className="flex min-w-max gap-4" aria-busy={board.isFetching}>
           {board.data.columns.map((column) => {
             const m = STATUSES.find((s) => s.value === column.status)!;

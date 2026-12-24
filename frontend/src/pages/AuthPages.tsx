@@ -4,10 +4,14 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { useLogin, useMe, useRegister } from '../api/queries';
 import { AlertBanner, Button, Field, Input } from '../components/ui';
+import { useTitle } from '../lib/useTitle';
 
 /** Only allow same-app relative redirects (prevents open redirects via ?next=). */
 export function safeNext(next: string | null): string {
-  return next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+  if (!next?.startsWith('/')) return '/';
+  // Resolved the way a browser does it, which treats "/\\host" and "/<tab>/host" like "//host".
+  const url = new URL(next, window.location.origin);
+  return url.origin === window.location.origin ? url.pathname + url.search + url.hash : '/';
 }
 
 export function AuthShell({
@@ -19,6 +23,7 @@ export function AuthShell({
   children: ReactNode;
   footer: ReactNode;
 }) {
+  useTitle(title);
   return (
     <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-indigo-50 via-white to-slate-100 px-4 py-12">
       <div className="w-full max-w-sm">

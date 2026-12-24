@@ -9,6 +9,7 @@ import { TaskTable } from '../components/TaskTable';
 import { Button, EmptyState, ErrorState, LoadingState, PageHeader } from '../components/ui';
 import type { ProjectOutletContext } from '../layouts/ProjectLayout';
 import { useCurrentOrg } from '../lib/org';
+import { usePageFallback } from '../lib/usePageFallback';
 import { useUrlState } from '../lib/useUrlState';
 import { canAtLeast } from '../lib/vocab';
 
@@ -63,7 +64,8 @@ function Results({
   showProject?: boolean;
   emptyAction?: React.ReactNode;
 }) {
-  if (query.isLoading) return <LoadingState label="Loading tasks…" />;
+  const steppingBack = usePageFallback(query.error, page, (n) => set({ page: String(n) }));
+  if (query.isLoading || steppingBack) return <LoadingState label="Loading tasks…" />;
   if (query.error) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
   if (!query.data?.results.length)
     return (

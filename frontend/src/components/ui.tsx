@@ -9,6 +9,7 @@ import {
 } from 'react';
 
 import { initials } from '../lib/format';
+import { useTitle } from '../lib/useTitle';
 
 export function cx(...classes: (string | false | null | undefined)[]) {
   return classes.filter(Boolean).join(' ');
@@ -126,6 +127,7 @@ export function PageHeader({
   subtitle?: ReactNode;
   actions?: ReactNode;
 }) {
+  useTitle(typeof title === 'string' ? title : undefined);
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">

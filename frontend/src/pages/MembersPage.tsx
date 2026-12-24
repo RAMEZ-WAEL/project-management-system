@@ -20,8 +20,9 @@ import {
   PageHeader,
   Select,
 } from '../components/ui';
-import { formatDate } from '../lib/format';
+import { formatDate, plural } from '../lib/format';
 import { useCurrentOrg } from '../lib/org';
+import { usePageFallback } from '../lib/usePageFallback';
 import { useUrlState } from '../lib/useUrlState';
 import { ORG_ROLES, isOrgAdmin } from '../lib/vocab';
 
@@ -38,6 +39,7 @@ export function MembersPage() {
   const [state, set] = useUrlState(['search', 'page'] as const);
   const page = Number(state.page) || 1;
   const members = useMembers(orgId, { search: state.search, page, page_size: PAGE_SIZE });
+  const steppingBack = usePageFallback(members.error, page, (n) => set({ page: String(n) }));
   const { add, changeRole, remove } = useMemberMutations(orgId);
   const rename = useUpdateOrganization(orgId);
   const toast = useToast();
@@ -54,7 +56,10 @@ export function MembersPage() {
 
   return (
     <>
-      <PageHeader title="Members" subtitle={org ? `${org.member_count} people in ${org.name}` : undefined} />
+      <PageHeader
+        title="Members"
+        subtitle={org ? `${plural(org.member_count, 'person', 'people')} in ${org.name}` : undefined}
+      />
       <div className="max-w-4xl space-y-6">
         {admin && (
           <Card className="p-5">
@@ -127,7 +132,7 @@ export function MembersPage() {
               </Field>
             </div>
           </div>
-          {members.isLoading ? (
+          {members.isLoading || steppingBack ? (
             <LoadingState />
           ) : members.error ? (
             <div className="p-5">
@@ -142,7 +147,7 @@ export function MembersPage() {
                   return (
                     <li key={m.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                       <Avatar name={m.user.full_name} />
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1 basis-2/3 sm:basis-0">
                         <p className="truncate font-medium text-slate-900">
                           {m.user.full_name} {self && <span className="text-xs text-slate-500">(you)</span>}
                         </p>

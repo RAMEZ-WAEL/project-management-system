@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 
 import { ApiError, onUnauthorized } from './api/client';
 import { keys } from './api/queries';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastProvider } from './components/Toast';
 import { AppLayout, RequireAuth } from './layouts/AppLayout';
 import { ProjectLayout } from './layouts/ProjectLayout';
@@ -81,7 +82,9 @@ export default function App() {
     <QueryClientProvider client={client}>
       <ToastProvider>
         <BrowserRouter>
-          <AppRoutes />
+          <ErrorBoundary>
+            <AppRoutes />
+          </ErrorBoundary>
         </BrowserRouter>
       </ToastProvider>
     </QueryClientProvider>

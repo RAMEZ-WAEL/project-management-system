@@ -1,9 +1,10 @@
-import { NavLink, Outlet, useParams } from 'react-router';
+import { NavLink, Outlet, useLocation, useParams } from 'react-router';
 
 import { useProject } from '../api/queries';
 import type { Project } from '../api/types';
 import { RoleBadge } from '../components/badges';
 import { AlertBanner, ErrorState, LoadingState, cx } from '../components/ui';
+import { useTitle } from '../lib/useTitle';
 
 export interface ProjectOutletContext {
   project: Project;
@@ -22,6 +23,9 @@ const TABS = [
 export function ProjectLayout() {
   const { orgId, projectId } = useParams();
   const project = useProject(Number(projectId));
+  const section = useLocation().pathname.split('/').pop();
+  const label = TABS.find(([path]) => path === section)?.[1] ?? 'Project';
+  useTitle(project.data && `${project.data.name} ${label.toLowerCase()}`);
 
   if (project.isLoading) return <LoadingState />;
   if (project.error || !project.data)

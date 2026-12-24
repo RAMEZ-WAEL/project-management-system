@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import type { Task } from '../api/types';
 import { formatDate, timeAgo } from '../lib/format';
 import { LabelChip, PriorityBadge, StatusBadge } from './badges';
-import { Avatar } from './ui';
+import { Avatar, Field, Select } from './ui';
 
 const SORTABLE: Record<string, string> = {
   Task: 'number',
@@ -46,6 +46,13 @@ function SortHeader({
   );
 }
 
+const MOBILE_SORTS = [
+  ['-updated_at', 'Recently updated'],
+  ['due_date', 'Due soonest'],
+  ['-priority_rank', 'Highest priority'],
+  ['number', 'Oldest first'],
+] as const;
+
 export function TaskTable({
   tasks,
   orgId,
@@ -61,7 +68,23 @@ export function TaskTable({
 }) {
   return (
     <>
-      {/* Cards on small screens */}
+      {/* Cards on small screens. They have no column headers, so sorting gets its own control. */}
+      <div className="mb-3 ml-auto w-56 md:hidden">
+        <Field label="Sort tasks" hideLabel>
+          {(p) => (
+            <Select {...p} value={ordering} onChange={(e) => onSort(e.target.value)}>
+              {MOBILE_SORTS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+              {!MOBILE_SORTS.some(([value]) => value === ordering) && (
+                <option value={ordering}>Custom order</option>
+              )}
+            </Select>
+          )}
+        </Field>
+      </div>
       <ul className="space-y-3 md:hidden">
         {tasks.map((t) => (
           <li key={t.id}>

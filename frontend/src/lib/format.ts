@@ -27,6 +27,11 @@ export function timeAgo(value: string, now = Date.now()): string {
   return formatDate(value);
 }
 
+/** "1 member", "3 members". */
+export function plural(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] ?? '?') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();

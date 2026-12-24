@@ -13,12 +13,12 @@ import {
   useProject,
   useTask,
   useTaskActivity,
-  useUpdateTask,
 } from '../api/queries';
 import type { Comment, Task, TaskInput, TaskPriority, TaskStatus } from '../api/types';
 import { ConfirmDialog } from '../components/Dialog';
 import { LabelChip, StatusBadge } from '../components/badges';
-import { MultiCheck } from '../components/TaskForm';
+import { SavedDate, SavedMultiCheck } from '../components/SavedFields';
+import { Tabs } from '../components/Tabs';
 import { useToast } from '../components/Toast';
 import {
   AlertBanner,
@@ -33,6 +33,8 @@ import {
   Textarea,
 } from '../components/ui';
 import { describeEvent, formatDate, formatDateTime, timeAgo } from '../lib/format';
+import { useTaskSaver } from '../lib/useTaskSaver';
+import { useTitle } from '../lib/useTitle';
 import { PRIORITIES, canAtLeast, statusMeta } from '../lib/vocab';
 
 function CommentItem({
@@ -149,18 +151,21 @@ function Comments({ task, canWrite, isManager }: { task: Task; canWrite: boolean
     add.mutate(body, { onSuccess: () => setBody('') });
   };
 
+  const shown = comments.data?.pages.flatMap((page) => page.results) ?? [];
+  const total = comments.data?.pages[0].count ?? 0;
+
   return (
     <section aria-labelledby="comments-heading">
       <h2 id="comments-heading" className="sr-only">
-        Comments {comments.data ? `(${comments.data.count})` : ''}
+        Comments {comments.data ? `(${total})` : ''}
       </h2>
       {comments.isLoading ? (
         <LoadingState label="Loading comments…" />
       ) : comments.error ? (
         <ErrorState error={comments.error} onRetry={() => comments.refetch()} />
-      ) : comments.data?.results.length ? (
+      ) : shown.length ? (
         <ul className="mb-4 space-y-4">
-          {comments.data.results.map((c) => (
+          {shown.map((c) => (
             <CommentItem
               key={c.id}
               comment={c}
@@ -172,6 +177,17 @@ function Comments({ task, canWrite, isManager }: { task: Task; canWrite: boolean
         </ul>
       ) : (
         <p className="mb-4 text-sm text-slate-500">No comments yet.</p>
+      )}
+      {comments.hasNextPage && (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="mb-4"
+          loading={comments.isFetchingNextPage}
+          onClick={() => comments.fetchNextPage()}
+        >
+          Show {total - shown.length} more comments
+        </Button>
       )}
       {canWrite && (
         <form onSubmit={submit} className="space-y-2">
@@ -199,66 +215,121 @@ function History({ taskId }: { taskId: number }) {
   if (activity.isLoading) return <LoadingState label="Loading history…" />;
   if (activity.error) return <ErrorState error={activity.error} />;
   return (
-    <ol className="space-y-3">
-      {activity.data?.results.map((e) => (
-        <li key={e.id} className="flex gap-3 text-sm">
-          <Avatar name={e.actor.full_name} size="sm" />
-          <p className="text-slate-700">
-            <span className="font-medium text-slate-900">{e.actor.full_name}</span> {describeEvent(e)}
-            <time
-              className="block text-xs text-slate-500"
-              dateTime={e.created_at}
-              title={formatDateTime(e.created_at)}
-            >
-              {timeAgo(e.created_at)}
-            </time>
-          </p>
-        </li>
-      ))}
-    </ol>
+    <>
+      <ol className="space-y-3">
+        {activity.data?.pages
+          .flatMap((page) => page.results)
+          .map((e) => (
+            <li key={e.id} className="flex gap-3 text-sm">
+              <Avatar name={e.actor.full_name} size="sm" />
+              <p className="text-slate-700">
+                <span className="font-medium text-slate-900">{e.actor.full_name}</span> {describeEvent(e)}
+                <time
+                  className="block text-xs text-slate-500"
+                  dateTime={e.created_at}
+                  title={formatDateTime(e.created_at)}
+                >
+                  {timeAgo(e.created_at)}
+                </time>
+              </p>
+            </li>
+          ))}
+      </ol>
+      {activity.hasNextPage && (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="mt-4"
+          loading={activity.isFetchingNextPage}
+          onClick={() => activity.fetchNextPage()}
+        >
+          Show older entries
+        </Button>
+      )}
+    </>
   );
 }
 
-export function TaskDetailPage() {
-  const { orgId, taskId } = useParams();
-  const id = Number(taskId);
-  const task = useTask(id);
-  const project = useProject(task.data?.project ?? 0);
-  const meta = useMeta();
-  const update = useUpdateTask(id);
-  const del = useDeleteTask();
-  const assignable = useAssignable(task.data?.project);
-  const labels = useLabels(task.data?.project);
-  const toast = useToast();
-  const navigate = useNavigate();
-  const [editingText, setEditingText] = useState(false);
-  const [draft, setDraft] = useState({ title: '', description: '' });
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [tab, setTab] = useState<'comments' | 'history'>('comments');
-  const [conflict, setConflict] = useState(false);
+const DETAIL_TABS = ['comments', 'history'] as const;
 
+export function TaskDetailPage() {
+  const id = Number(useParams().taskId);
+  const task = useTask(id);
   if (task.isLoading) return <LoadingState />;
   if (task.error || !task.data) return <ErrorState error={task.error} onRetry={() => task.refetch()} />;
-  const t = task.data;
+  // Keyed, so nothing typed for one task can end up in another.
+  return <TaskView key={id} task={task.data} refetch={() => task.refetch()} />;
+}
+
+type TaskText = Pick<Task, 'title' | 'description'>;
+
+function TaskView({ task: t, refetch }: { task: Task; refetch: () => Promise<{ data?: Task }> }) {
+  const { orgId } = useParams();
+  const project = useProject(t.project);
+  const meta = useMeta();
+  const { save: send, isSaving, error: saveError } = useTaskSaver(t);
+  const del = useDeleteTask();
+  const assignable = useAssignable(t.project);
+  const labels = useLabels(t.project);
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [draft, setDraft] = useState<TaskText | null>(null);
+  // The text this person was looking at when they started to edit it.
+  const [base, setBase] = useState<TaskText>(t);
+  const [theirs, setTheirs] = useState<TaskText | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [tab, setTab] = useState<(typeof DETAIL_TABS)[number]>('comments');
+  const [conflict, setConflict] = useState(false);
+  useTitle(`${t.key} ${t.title}`);
+
   const role = project.data?.my_role;
   const archived = project.data?.is_archived ?? false;
   const canWrite = canAtLeast(role, 'contributor') && !archived;
   const isManager = canAtLeast(role, 'manager');
 
-  const save = (patch: TaskInput, onDone?: () => void) =>
-    update.mutate(
-      { ...patch, version: t.version },
-      {
-        onSuccess: () => {
-          setConflict(false);
-          onDone?.();
-        },
-        onError: (err) => {
-          if (err instanceof ApiError && err.status === 409) setConflict(true);
-          else toast(errorMessage(err), 'error');
-        },
-      },
-    );
+  const save = async (patch: TaskInput) => {
+    try {
+      const updated = await send(patch);
+      setConflict(false);
+      return updated;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) setConflict(true);
+      else toast(errorMessage(err), 'error');
+      throw err;
+    }
+  };
+  /** For controls that show the stored value again by themselves when saving fails. */
+  const saveField = (patch: TaskInput) => void save(patch).catch(() => undefined);
+
+  const stopEditing = () => {
+    setDraft(null);
+    setTheirs(null);
+  };
+  const saveText = async () => {
+    if (!draft) return;
+    // The page refreshes in the background. If the text itself changed meanwhile, saving would
+    // silently replace what somebody else wrote.
+    if (t.title !== base.title || t.description !== base.description) return setConflict(true);
+    const patch: TaskInput = {};
+    if (draft.title !== base.title) patch.title = draft.title;
+    if (draft.description !== base.description) patch.description = draft.description;
+    if (Object.keys(patch).length) await save(patch);
+    stopEditing();
+  };
+  const loadLatest = async () => {
+    const latest = (await refetch()).data;
+    setConflict(false);
+    if (!latest || !draft) return;
+    const changed = latest.title !== base.title || latest.description !== base.description;
+    setTheirs(changed ? { title: latest.title, description: latest.description } : null);
+    setBase(latest);
+  };
+
+  // People who can no longer be assigned (they left, or became viewers) are still on the task.
+  const people = [
+    ...(assignable.data ?? []),
+    ...t.assignees.filter((a) => !assignable.data?.some((u) => u.id === a.id)),
+  ];
 
   const statusOptions: TaskStatus[] = [t.status, ...(meta.data?.transitions[t.status] ?? [])];
 
@@ -276,14 +347,7 @@ export function TaskDetailPage() {
         <div className="mb-4">
           <AlertBanner tone="warning">
             Someone else changed this task while you were editing.{' '}
-            <button
-              type="button"
-              className="font-medium underline"
-              onClick={() => {
-                setConflict(false);
-                task.refetch();
-              }}
-            >
+            <button type="button" className="font-medium underline" onClick={loadLatest}>
               Load the latest version
             </button>{' '}
             and try again.
@@ -299,17 +363,26 @@ export function TaskDetailPage() {
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-6">
           <Card className="p-5">
-            {editingText ? (
+            {draft ? (
               <form
                 className="space-y-3"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  save(draft, () => setEditingText(false));
+                  saveText().catch(() => undefined); // already shown to the person
                 }}
               >
+                {theirs && (
+                  <AlertBanner tone="info">
+                    Somebody else saved this text while you were editing. Saving now replaces it with yours.
+                    <span className="mt-2 block font-medium">{theirs.title}</span>
+                    <span className="block whitespace-pre-wrap">
+                      {theirs.description || 'No description.'}
+                    </span>
+                  </AlertBanner>
+                )}
                 <Field
                   label="Title"
-                  error={update.error instanceof ApiError ? update.error.fieldErrors.title : undefined}
+                  error={saveError instanceof ApiError ? saveError.fieldErrors.title : undefined}
                 >
                   {(p) => (
                     <Input
@@ -332,10 +405,10 @@ export function TaskDetailPage() {
                   )}
                 </Field>
                 <div className="flex gap-2">
-                  <Button type="submit" loading={update.isPending} disabled={!draft.title.trim()}>
+                  <Button type="submit" loading={isSaving} disabled={!draft.title.trim()}>
                     Save
                   </Button>
-                  <Button variant="ghost" onClick={() => setEditingText(false)}>
+                  <Button variant="ghost" onClick={stopEditing}>
                     Cancel
                   </Button>
                 </div>
@@ -349,8 +422,8 @@ export function TaskDetailPage() {
                       variant="secondary"
                       size="sm"
                       onClick={() => {
+                        setBase(t);
                         setDraft({ title: t.title, description: t.description });
-                        setEditingText(true);
                       }}
                     >
                       Edit
@@ -369,34 +442,25 @@ export function TaskDetailPage() {
           </Card>
 
           <Card className="p-5">
-            <div
-              role="tablist"
-              aria-label="Task details"
+            <Tabs
+              label="Task details"
+              tabs={DETAIL_TABS.map((name) => [
+                name,
+                name === 'history' ? 'History' : `Comments${t.comment_count ? ` (${t.comment_count})` : ''}`,
+              ])}
+              value={tab}
+              onChange={setTab}
               className="mb-4 flex gap-4 border-b border-slate-200"
+              tabClass={(on) =>
+                `-mb-px border-b-2 px-1 pb-2 text-sm font-medium ${on ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-600'}`
+              }
             >
-              {(['comments', 'history'] as const).map((name) => (
-                <button
-                  key={name}
-                  role="tab"
-                  type="button"
-                  id={`tab-${name}`}
-                  aria-selected={tab === name}
-                  aria-controls={`panel-${name}`}
-                  onClick={() => setTab(name)}
-                  className={`-mb-px border-b-2 px-1 pb-2 text-sm font-medium ${tab === name ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-600'}`}
-                >
-                  {name === 'comments' ? 'Comments' : 'History'}
-                  {name === 'comments' && t.comment_count ? ` (${t.comment_count})` : ''}
-                </button>
-              ))}
-            </div>
-            <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
               {tab === 'comments' ? (
                 <Comments task={t} canWrite={canWrite} isManager={isManager} />
               ) : (
                 <History taskId={t.id} />
               )}
-            </div>
+            </Tabs>
           </Card>
         </div>
 
@@ -406,9 +470,9 @@ export function TaskDetailPage() {
               {(p) => (
                 <Select
                   {...p}
-                  disabled={!canWrite || update.isPending}
+                  disabled={!canWrite || isSaving}
                   value={t.status}
-                  onChange={(e) => save({ status: e.target.value as TaskStatus })}
+                  onChange={(e) => saveField({ status: e.target.value as TaskStatus })}
                 >
                   {statusOptions.map((s) => (
                     <option key={s} value={s}>
@@ -422,9 +486,9 @@ export function TaskDetailPage() {
               {(p) => (
                 <Select
                   {...p}
-                  disabled={!canWrite || update.isPending}
+                  disabled={!canWrite || isSaving}
                   value={t.priority}
-                  onChange={(e) => save({ priority: e.target.value as TaskPriority })}
+                  onChange={(e) => saveField({ priority: e.target.value as TaskPriority })}
                 >
                   {PRIORITIES.map((s) => (
                     <option key={s.value} value={s.value}>
@@ -436,30 +500,29 @@ export function TaskDetailPage() {
             </Field>
             <Field label="Due date">
               {(p) => (
-                <Input
+                <SavedDate
                   {...p}
-                  type="date"
-                  disabled={!canWrite || update.isPending}
+                  disabled={!canWrite}
                   value={t.due_date ?? ''}
-                  onChange={(e) => save({ due_date: e.target.value || null })}
+                  onSave={(due_date) => save({ due_date })}
                 />
               )}
             </Field>
             {canWrite ? (
               <>
-                <MultiCheck
+                <SavedMultiCheck
                   legend="Assignees"
-                  items={assignable.data ?? []}
+                  items={people}
                   selected={t.assignees.map((a) => a.id)}
-                  onChange={(ids) => save({ assignee_ids: ids })}
+                  onSave={(assignee_ids) => save({ assignee_ids })}
                   render={(u) => u.full_name}
                   empty="No assignable members."
                 />
-                <MultiCheck
+                <SavedMultiCheck
                   legend="Labels"
                   items={labels.data ?? []}
                   selected={t.labels.map((l) => l.id)}
-                  onChange={(ids) => save({ label_ids: ids })}
+                  onSave={(label_ids) => save({ label_ids })}
                   render={(l) => (
                     <>
                       <span

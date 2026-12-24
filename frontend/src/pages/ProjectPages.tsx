@@ -32,12 +32,14 @@ import {
 } from '../components/ui';
 import type { ProjectOutletContext } from '../layouts/ProjectLayout';
 import { describeEvent, formatDateTime, timeAgo } from '../lib/format';
-import { PROJECT_ROLES, canAtLeast } from '../lib/vocab';
+import { useCurrentOrg } from '../lib/org';
+import { PROJECT_ROLES, canAtLeast, isOrgAdmin } from '../lib/vocab';
 
 const PICKER_SIZE = 20;
 
 export function ProjectMembersPage() {
   const { project, orgId } = useOutletContext<ProjectOutletContext>();
+  const { org } = useCurrentOrg();
   const me = useMe();
   const members = useProjectMembers(project.id);
   // Server-side search keeps the picker usable for organizations of any size.
@@ -60,6 +62,9 @@ export function ProjectMembersPage() {
   if (members.error) return <ErrorState error={members.error} onRetry={() => members.refetch()} />;
   const memberIds = new Set(members.data?.map((m) => m.user.id));
   const candidates = orgMembers.data?.results.filter((m) => !memberIds.has(m.user.id)) ?? [];
+  // A new search can hide the chosen person; what the list no longer shows must not be added.
+  const chosen = candidates.some((m) => String(m.user.id) === newUser) ? newUser : '';
+  const moreMatches = (orgMembers.data?.count ?? 0) > PICKER_SIZE;
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -72,7 +77,7 @@ export function ProjectMembersPage() {
             onSubmit={(e: FormEvent) => {
               e.preventDefault();
               add.mutate(
-                { user_id: Number(newUser), role: newRole },
+                { user_id: Number(chosen), role: newRole },
                 {
                   onSuccess: (m) => {
                     toast(`${m.user.full_name} added as ${m.role}`);
@@ -87,9 +92,7 @@ export function ProjectMembersPage() {
               <Field
                 label="Find a person"
                 hint={
-                  (orgMembers.data?.count ?? 0) > PICKER_SIZE
-                    ? `Showing the first ${PICKER_SIZE} matches — type to narrow down.`
-                    : undefined
+                  moreMatches ? `Showing the first ${PICKER_SIZE} matches — type to narrow down.` : undefined
                 }
               >
                 {(p) => (
@@ -106,15 +109,17 @@ export function ProjectMembersPage() {
             <div className="min-w-56 flex-1">
               <Field label="Person">
                 {(p) => (
-                  <Select {...p} value={newUser} onChange={(e) => setNewUser(e.target.value)}>
+                  <Select {...p} value={chosen} onChange={(e) => setNewUser(e.target.value)}>
                     <option value="">
                       {orgMembers.isFetching
                         ? 'Searching…'
                         : candidates.length
                           ? 'Choose someone…'
-                          : personQuery
-                            ? 'No matching people outside the project'
-                            : 'Everyone is already a member'}
+                          : moreMatches
+                            ? 'Type a name to find more people'
+                            : personQuery
+                              ? 'No matching people outside the project'
+                              : 'Everyone is already a member'}
                     </option>
                     {candidates.map((m) => (
                       <option key={m.user.id} value={m.user.id}>
@@ -138,7 +143,7 @@ export function ProjectMembersPage() {
                 )}
               </Field>
             </div>
-            <Button type="submit" loading={add.isPending} disabled={!newUser}>
+            <Button type="submit" loading={add.isPending} disabled={!chosen}>
               Add
             </Button>
           </form>
@@ -154,7 +159,7 @@ export function ProjectMembersPage() {
             return (
               <li key={m.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                 <Avatar name={m.user.full_name} />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-2/3 sm:basis-0">
                   <p className="truncate font-medium text-slate-900">
                     {m.user.full_name} {self && <span className="text-xs text-slate-500">(you)</span>}
                   </p>
@@ -219,7 +224,8 @@ export function ProjectMembersPage() {
           remove.mutate(removing.id, {
             onSuccess: () => {
               toast(removing.self ? 'You left the project' : `${removing.name} removed`);
-              if (removing.self && project.my_role !== 'manager') navigate(`/o/${orgId}/projects`);
+              // Owners and admins still see every project; everyone else just lost access to this one.
+              if (removing.self && !isOrgAdmin(org?.my_role)) navigate(`/o/${orgId}/projects`);
               setRemoving(null);
             },
             onError: (err) => {
@@ -351,10 +357,13 @@ function DetailsForm({ project, editable }: { project: Project; editable: boolea
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          update.mutate(
-            { ...form, start_date: form.start_date || null, due_date: form.due_date || null },
-            { onSuccess: () => toast('Project saved') },
+          // Only what changed: two managers editing different fields must not undo each other.
+          const changed = Object.fromEntries(
+            Object.entries(form)
+              .filter(([key, value]) => value !== (project[key as keyof typeof form] ?? ''))
+              .map(([key, value]) => [key, key.endsWith('_date') ? value || null : value]),
           );
+          update.mutate(changed, { onSuccess: () => toast('Project saved') });
         }}
       >
         {update.error && !Object.keys(errors).length && <AlertBanner>{update.error.message}</AlertBanner>}

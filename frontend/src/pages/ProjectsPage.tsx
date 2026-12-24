@@ -18,8 +18,9 @@ import {
   Select,
   Textarea,
 } from '../components/ui';
-import { formatDate } from '../lib/format';
+import { formatDate, plural } from '../lib/format';
 import { useCurrentOrg } from '../lib/org';
+import { usePageFallback } from '../lib/usePageFallback';
 import { useUrlState } from '../lib/useUrlState';
 
 const PAGE_SIZE = 12;
@@ -163,6 +164,7 @@ export function ProjectsPage() {
     page,
     page_size: PAGE_SIZE,
   });
+  const steppingBack = usePageFallback(projects.error, page, (n) => set({ page: String(n) }));
   const creating = params.get('new') === '1';
   const setCreating = (v: boolean) =>
     setParams((p) => {
@@ -226,7 +228,7 @@ export function ProjectsPage() {
         </div>
       </div>
 
-      {projects.isLoading ? (
+      {projects.isLoading || steppingBack ? (
         <LoadingState />
       ) : projects.error ? (
         <ErrorState error={projects.error} onRetry={() => projects.refetch()} />
@@ -278,7 +280,7 @@ export function ProjectsPage() {
                       <span>
                         {p.open_task_count ?? 0} open · {pct}% done
                       </span>
-                      <span>{p.member_count ?? 0} members</span>
+                      <span>{plural(p.member_count ?? 0, 'member')}</span>
                     </p>
                     {p.due_date && (
                       <p className="mt-1 text-xs text-slate-500">Target {formatDate(p.due_date)}</p>
