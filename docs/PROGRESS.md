@@ -2,6 +2,10 @@
 
 Newest checkpoint first. Each entry: what changed, commands actually run, results, known issues, next steps.
 
+> The entries below were written during development in a private repository. This public repository has the
+> same commits and content with a different author e-mail, so commit ids and CI links in older entries refer
+> to the private one.
+
 ---
 
 ## Checkpoint 7 — Portfolio presentation (2026-12-24)
