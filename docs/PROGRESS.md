@@ -11,7 +11,9 @@ Newest checkpoint first. Each entry: what changed, commands actually run, result
 - TESTING.md no longer says that CI has never run on GitHub.
 - The first push failed CI: `pip-audit` reported new advisories and `AuthPages.tsx` was not formatted. Fixed by moving to
   Django 5.2.20, sqlparse 0.6.1 and React Router 7.18.8, and running Prettier.
-- Checks: backend 108 passed, frontend 27 passed, typecheck, lint, format and production build clean; `pip-audit` and
+- E2E: the "member cannot reach the audit log" test matched a seeded task link called "Review audit log", which
+  appears on the dashboard depending on the date. The locator is now exact; the permission itself was never broken.
+- Checks: backend 108 passed, frontend 27 passed, E2E 14 passed, typecheck, lint, format and production build clean; `pip-audit` and
   `npm audit --omit=dev` report 0 known vulnerabilities.
 
 ---

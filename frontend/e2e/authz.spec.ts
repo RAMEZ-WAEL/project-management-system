@@ -71,6 +71,8 @@ test.describe('privilege escalation', () => {
       ).status(),
     ).toBe(403);
     expect((await apiCall(page, 'GET', `/organizations/${acme.id}/audit/`)).status()).toBe(403);
-    await expect(page.getByRole('link', { name: 'Audit log' })).toHaveCount(0);
+    // Exact names: a seeded task called "Review audit log" can also be a link on the dashboard.
+    await expect(page.getByRole('link', { name: 'Members', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Audit log', exact: true })).toHaveCount(0);
   });
 });
