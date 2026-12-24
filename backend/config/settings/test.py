@@ -11,6 +11,7 @@ REST_FRAMEWORK = {
         "register": "1000/min",
         "password_reset_ip": "1000/min",
         "password_reset_email": "3/hour",
+        "password_change": "5/hour",
     },
 }
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}

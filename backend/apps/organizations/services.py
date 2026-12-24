@@ -6,7 +6,7 @@ from rest_framework.exceptions import PermissionDenied
 
 from apps.activity.service import record
 from apps.common.exceptions import DomainError
-from apps.projects.models import ProjectMembership
+from apps.projects.models import Project, ProjectMembership, ProjectRole
 
 from .models import ORG_RANK, Membership, Organization, OrgRole
 
@@ -42,17 +42,29 @@ def _lock_memberships(org_id: int) -> list[Membership]:
     return list(Membership.objects.select_for_update().filter(organization_id=org_id).order_by("id"))
 
 
+def _lock_projects(org_id: int) -> None:
+    """Lock every project of the organization, before its memberships.
+
+    Assigning a task and adding a project member hold the project row while they check
+    that the person belongs here. Taking the same rows first makes those checks and a
+    change of access happen one after the other, so nobody keeps a project or a task
+    in an organization they were just removed from.
+    """
+    list(Project.objects.select_for_update().filter(organization_id=org_id).order_by("id").values_list("id"))
+
+
 @transaction.atomic
 def add_member(*, actor_membership: Membership, email: str, role: str) -> Membership:
     org = actor_membership.organization
-    if ORG_RANK[actor_membership.role] < ORG_RANK[OrgRole.ADMIN]:
+    # The actor's role is read under the lock: it may have changed since the request started.
+    actor = next((m for m in _lock_memberships(org.pk) if m.pk == actor_membership.pk), None)
+    if actor is None or ORG_RANK[actor.role] < ORG_RANK[OrgRole.ADMIN]:
         raise PermissionDenied("Only owners and admins can add members.")
-    if not _can_manage(actor_membership.role, role):
+    if not _can_manage(actor.role, role):
         raise PermissionDenied("Admins can only add members with the member role.")
     user = User.objects.filter(email__iexact=email.strip(), is_active=True).first()
     if user is None:
         raise DomainError("No active account uses this email. Ask them to register first.")
-    _lock_memberships(org.pk)
     if Membership.objects.filter(organization=org, user=user).exists():
         raise DomainError("This user is already a member of the organization.")
     membership = Membership.objects.create(organization=org, user=user, role=role)
@@ -69,6 +81,7 @@ def add_member(*, actor_membership: Membership, email: str, role: str) -> Member
 @transaction.atomic
 def change_role(*, actor_membership: Membership, membership_id: int, role: str) -> Membership:
     org_id = actor_membership.organization_id
+    _lock_projects(org_id)
     rows = {m.pk: m for m in _lock_memberships(org_id)}
     target = rows.get(int(membership_id))
     if target is None:
@@ -88,20 +101,37 @@ def change_role(*, actor_membership: Membership, membership_id: int, role: str) 
     old = target.role
     target.role = role
     target.save(update_fields=["role"])
+    unassigned = _unassign_hidden(org_id, target.user_id) if role == OrgRole.MEMBER else 0
     record(
         actor=actor.user,
         action="member.role_changed",
         target=target.user,
         organization=actor_membership.organization,
-        changes={"role": [old, role]},
+        changes={"role": [old, role], **({"task_assignments_removed": unassigned} if unassigned else {})},
     )
     return target
+
+
+def _unassign_hidden(org_id: int, user_id: int) -> int:
+    """A former owner or admin keeps only the tasks of projects where they can still edit."""
+    from apps.tasks.models import Task  # local import: tasks depends on organizations
+
+    editable = ProjectMembership.objects.filter(
+        user_id=user_id, role__in=(ProjectRole.CONTRIBUTOR, ProjectRole.MANAGER)
+    ).values("project_id")
+    deleted, _ = (
+        Task.assignees.through.objects.filter(user_id=user_id, task__project__organization_id=org_id)
+        .exclude(task__project_id__in=editable)
+        .delete()
+    )
+    return deleted
 
 
 @transaction.atomic
 def remove_member(*, actor_membership: Membership, membership_id: int) -> None:
     """Remove a member (or leave, when the target is the actor). Also drops their project access."""
     org = actor_membership.organization
+    _lock_projects(org.pk)
     rows = {m.pk: m for m in _lock_memberships(org.pk)}
     target = rows.get(int(membership_id))
     if target is None:

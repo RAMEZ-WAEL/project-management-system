@@ -8,6 +8,7 @@ from apps.activity.service import record
 from apps.common.exceptions import DomainError
 from apps.notifications.models import Verb
 from apps.notifications.service import notify
+from apps.organizations.access import require_writable
 from apps.organizations.models import Membership
 
 from .models import Label, Project, ProjectMembership, ProjectRole
@@ -20,8 +21,27 @@ def _check_dates(start, due) -> None:
         raise ValidationError({"due_date": ["Due date cannot be before the start date."]})
 
 
+def _lock_project(project_id: int) -> Project:
+    """Every change inside a project locks its row first (ADR 0005), and re-checks that it is not archived."""
+    project = Project.objects.select_for_update().get(pk=project_id)
+    require_writable(project)
+    return project
+
+
+def _lock_org_membership(organization_id: int, user_id: int) -> Membership | None:
+    """The person's place in the organization cannot be taken away until this transaction ends."""
+    return (
+        Membership.objects.select_for_update(of=("self",))
+        .select_related("user")
+        .filter(organization_id=organization_id, user_id=user_id)
+        .first()
+    )
+
+
 @transaction.atomic
 def create_project(*, actor, organization, data: dict) -> Project:
+    if _lock_org_membership(organization.pk, actor.pk) is None:
+        raise PermissionDenied("You are no longer a member of this organization.")
     _check_dates(data.get("start_date"), data.get("due_date"))
     if Project.objects.filter(organization=organization, key=data["key"]).exists():
         raise ValidationError({"key": ["Another project in this organization already uses this key."]})
@@ -37,7 +57,7 @@ def create_project(*, actor, organization, data: dict) -> Project:
 
 @transaction.atomic
 def update_project(*, actor, project: Project, data: dict) -> Project:
-    project = Project.objects.select_for_update().get(pk=project.pk)
+    project = _lock_project(project.pk)
     changes = {}
     for field in PROJECT_FIELDS:
         if field in data and getattr(project, field) != data[field]:
@@ -80,11 +100,8 @@ def _lock_members(project_id: int) -> dict[int, ProjectMembership]:
 
 @transaction.atomic
 def add_project_member(*, actor, project: Project, user_id: int, role: str) -> ProjectMembership:
-    membership = (
-        Membership.objects.select_related("user")
-        .filter(organization_id=project.organization_id, user_id=user_id)
-        .first()
-    )
+    project = _lock_project(project.pk)
+    membership = _lock_org_membership(project.organization_id, user_id)
     if membership is None:
         raise ValidationError({"user_id": ["The user must be a member of this project's organization."]})
     _lock_members(project.pk)
@@ -110,6 +127,7 @@ def add_project_member(*, actor, project: Project, user_id: int, role: str) -> P
 
 @transaction.atomic
 def change_project_role(*, actor, project: Project, membership_id: int, role: str) -> ProjectMembership:
+    project = _lock_project(project.pk)
     rows = _lock_members(project.pk)
     target = rows.get(int(membership_id))
     if target is None:
@@ -135,6 +153,7 @@ def change_project_role(*, actor, project: Project, membership_id: int, role: st
 
 @transaction.atomic
 def remove_project_member(*, actor, project: Project, membership_id: int, actor_role: str) -> None:
+    project = _lock_project(project.pk)
     rows = _lock_members(project.pk)
     target = rows.get(int(membership_id))
     if target is None:

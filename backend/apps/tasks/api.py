@@ -141,7 +141,7 @@ class TaskFilter(filters.FilterSet):
             return queryset.filter(assignees=self.request.user)
         if value == "none":
             return queryset.filter(assignees__isnull=True)
-        if value.isdigit():
+        if value.isascii() and value.isdigit():
             return queryset.filter(assignees__id=int(value))
         return queryset.none()
 

@@ -51,12 +51,15 @@ def assignable_users(project: Project):
     ).distinct()
 
 
-def _resolve_assignees(project: Project, ids) -> list:
-    ids = set(ids)
-    users = list(assignable_users(project).filter(pk__in=ids))
-    if len(users) != len(ids):
+def _resolve_assignees(project: Project, ids, already: dict | None = None) -> list:
+    """People may only be *added* if they can edit tasks. Someone already on the task (`already`) may stay,
+    otherwise a deactivated account would block every later edit of the assignees."""
+    already = already or {}
+    new = set(ids) - already.keys()
+    users = list(assignable_users(project).filter(pk__in=new))
+    if len(users) != len(new):
         raise ValidationError({"assignee_ids": ["Assignees must be project members who can edit tasks."]})
-    return users
+    return users + [already[i] for i in set(ids) & already.keys()]
 
 
 def _resolve_labels(project: Project, ids) -> list[Label]:
@@ -148,8 +151,8 @@ def update_task(*, actor, project: Project, task_id: int, data: dict, expected_v
 
     added_assignees: list = []
     if "assignee_ids" in data:
-        new = {u.pk: u for u in _resolve_assignees(project, data["assignee_ids"])}
         current = {u.pk: u for u in task.assignees.all()}
+        new = {u.pk: u for u in _resolve_assignees(project, data["assignee_ids"], already=current)}
         added_assignees = [new[i] for i in new.keys() - current.keys()]
         removed = [current[i] for i in current.keys() - new.keys()]
         if added_assignees or removed:

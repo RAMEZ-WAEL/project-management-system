@@ -10,6 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.notifications.models import Notification
 from apps.organizations import services as org_services
 from apps.organizations.models import Membership, Organization, OrgRole
 from apps.projects import services as project_services
@@ -161,3 +162,7 @@ class Command(BaseCommand):
             ),
             archived=True,
         )
+        # People have read all but their latest notifications; a badge saying "99+" tells nobody anything.
+        for user in users.values():
+            latest = Notification.objects.filter(recipient=user).values_list("pk", flat=True)[:4]
+            Notification.objects.filter(recipient=user).exclude(pk__in=list(latest)).update(read_at=now)

@@ -1,4 +1,5 @@
-from django.db.models import Count, OuterRef, Q, Subquery
+from django.db.models import Count, OuterRef, Subquery
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from django_filters import rest_framework as filters
 from drf_spectacular.utils import extend_schema
@@ -8,6 +9,7 @@ from rest_framework.response import Response
 from apps.accounts.api import UserSummarySerializer
 from apps.activity.api import AuditEventSerializer
 from apps.activity.models import AuditEvent
+from apps.projects.models import Project
 
 from . import services
 from .access import get_membership, organizations_for
@@ -51,10 +53,17 @@ class RoleSerializer(serializers.Serializer):
 
 def _annotated(user):
     my_role = Membership.objects.filter(organization=OuterRef("pk"), user=user).values("role")[:1]
+
+    def count(queryset):
+        # Separate queries on purpose: `organizations_for` already joins the user's own membership,
+        # so counting "memberships" here would only ever find that one row.
+        rows = queryset.filter(organization=OuterRef("pk")).order_by().values("organization")
+        return Coalesce(Subquery(rows.annotate(n=Count("id")).values("n")), 0)
+
     return organizations_for(user).annotate(
         my_role=Subquery(my_role),
-        member_count=Count("memberships", distinct=True),
-        project_count=Count("projects", filter=Q(projects__is_archived=False), distinct=True),
+        member_count=count(Membership.objects.all()),
+        project_count=count(Project.objects.filter(is_archived=False)),
     )
 
 
@@ -83,9 +92,10 @@ class OrganizationDetailView(generics.RetrieveUpdateAPIView):
 
     def perform_update(self, serializer):
         get_membership(self.request.user, self.kwargs["org_id"], OrgRole.ADMIN)
-        services.update_organization(
-            actor=self.request.user, org=serializer.instance, name=serializer.validated_data["name"]
-        )
+        if "name" in serializer.validated_data:  # an empty PATCH changes nothing
+            services.update_organization(
+                actor=self.request.user, org=serializer.instance, name=serializer.validated_data["name"]
+            )
         serializer.instance = _annotated(self.request.user).get(pk=serializer.instance.pk)
 
 

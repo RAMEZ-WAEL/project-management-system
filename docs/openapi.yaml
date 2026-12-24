@@ -1685,6 +1685,7 @@ components:
           type: string
           writeOnly: true
           minLength: 1
+          maxLength: 256
       required:
       - email
       - password
@@ -2052,10 +2053,12 @@ components:
           type: string
           writeOnly: true
           minLength: 1
+          maxLength: 256
         new_password:
           type: string
           writeOnly: true
           minLength: 1
+          maxLength: 256
       required:
       - current_password
       - new_password
@@ -2072,6 +2075,7 @@ components:
           type: string
           writeOnly: true
           minLength: 1
+          maxLength: 256
       required:
       - new_password
       - token
@@ -2344,6 +2348,7 @@ components:
           type: string
           writeOnly: true
           minLength: 1
+          maxLength: 256
       required:
       - email
       - full_name

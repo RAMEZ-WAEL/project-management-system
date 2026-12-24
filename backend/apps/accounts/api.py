@@ -24,6 +24,7 @@ from .models import User
 from .throttles import (
     LoginEmailThrottle,
     LoginIPThrottle,
+    PasswordChangeThrottle,
     PasswordResetEmailThrottle,
     PasswordResetIPThrottle,
     RegisterThrottle,
@@ -52,10 +53,17 @@ class MeSerializer(serializers.ModelSerializer):
         return value
 
 
+class PasswordField(serializers.CharField):
+    """Taken exactly as typed: silently dropping spaces would store a different password than the person chose."""
+
+    def __init__(self, **kwargs):
+        super().__init__(write_only=True, trim_whitespace=False, max_length=256, **kwargs)
+
+
 class RegisterSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=254)
     full_name = serializers.CharField(max_length=150)
-    password = serializers.CharField(write_only=True, style={"input_type": "password"})
+    password = PasswordField(style={"input_type": "password"})
 
     def validate_email(self, value):
         return value.strip().lower()
@@ -77,12 +85,12 @@ class RegisterSerializer(serializers.Serializer):
 
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
-    password = serializers.CharField(write_only=True, style={"input_type": "password"})
+    password = PasswordField(style={"input_type": "password"})
 
 
 class PasswordChangeSerializer(serializers.Serializer):
-    current_password = serializers.CharField(write_only=True)
-    new_password = serializers.CharField(write_only=True)
+    current_password = PasswordField()
+    new_password = PasswordField()
 
     def validate(self, attrs):
         user = self.context["request"].user
@@ -166,21 +174,27 @@ class MeView(APIView):
     def patch(self, request):
         serializer = MeSerializer(request.user, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        old = request.user.full_name
+        with transaction.atomic():
+            user = serializer.save()
+            if user.full_name != old:
+                record(actor=user, action="user.updated", target=user, changes={"full_name": [old, user.full_name]})
         return Response(serializer.data)
 
 
 class PasswordChangeView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [PasswordChangeThrottle]
 
     @extend_schema(request=PasswordChangeSerializer, responses={204: None})
     def post(self, request):
         serializer = PasswordChangeSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
-        request.user.set_password(serializer.validated_data["new_password"])
-        request.user.save(update_fields=["password"])
+        with transaction.atomic():
+            request.user.set_password(serializer.validated_data["new_password"])
+            request.user.save(update_fields=["password"])
+            record(actor=request.user, action="user.password_changed", target=request.user, organization=None)
         update_session_auth_hash(request, request.user)  # keep this session, invalidate others
-        record(actor=request.user, action="user.password_changed", target=request.user, organization=None)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -199,7 +213,7 @@ class PasswordResetRequestSerializer(serializers.Serializer):
 class PasswordResetConfirmSerializer(serializers.Serializer):
     uid = serializers.CharField()
     token = serializers.CharField()
-    new_password = serializers.CharField(write_only=True)
+    new_password = PasswordField()
 
     def validate(self, attrs):
         invalid = serializers.ValidationError({"token": ["This reset link is invalid or has expired."]})
@@ -272,7 +286,8 @@ class PasswordResetConfirmView(APIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.validated_data["user"]
         # Changing the password invalidates the token (single use) and every existing session.
-        user.set_password(serializer.validated_data["new_password"])
-        user.save(update_fields=["password"])
-        record(actor=user, action="user.password_reset", target=user, organization=None)
+        with transaction.atomic():
+            user.set_password(serializer.validated_data["new_password"])
+            user.save(update_fields=["password"])
+            record(actor=user, action="user.password_reset", target=user, organization=None)
         return Response(status=status.HTTP_204_NO_CONTENT)

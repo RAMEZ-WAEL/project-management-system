@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.api import UserSummarySerializer
+from apps.organizations.access import visible_projects
 
 from .models import Notification
 
@@ -46,6 +47,11 @@ class NotificationFilter(filters.FilterSet):
         fields = ["unread"]
 
 
+def readable_notifications(user):
+    """Notifications quote task titles and comments, so they follow access to the project."""
+    return Notification.objects.filter(recipient=user, project__in=visible_projects(user))
+
+
 class NotificationListView(generics.ListAPIView):
     serializer_class = NotificationSerializer
     filterset_class = NotificationFilter
@@ -54,19 +60,19 @@ class NotificationListView(generics.ListAPIView):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return Notification.objects.none()
-        return Notification.objects.filter(recipient=self.request.user).select_related("actor", "project")
+        return readable_notifications(self.request.user).select_related("actor", "project")
 
 
 class UnreadCountView(APIView):
     @extend_schema(responses=inline_serializer("UnreadCount", {"unread": serializers.IntegerField()}))
     def get(self, request):
-        return Response({"unread": Notification.objects.filter(recipient=request.user, read_at__isnull=True).count()})
+        return Response({"unread": readable_notifications(request.user).filter(read_at__isnull=True).count()})
 
 
 class MarkReadView(APIView):
     @extend_schema(request=None, responses=NotificationSerializer)
     def post(self, request, pk):
-        notification = get_object_or_404(Notification, pk=pk, recipient=request.user)
+        notification = get_object_or_404(readable_notifications(request.user), pk=pk)
         if notification.read_at is None:
             notification.read_at = timezone.now()
             notification.save(update_fields=["read_at"])

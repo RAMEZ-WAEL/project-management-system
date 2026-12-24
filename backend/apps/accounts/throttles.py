@@ -1,4 +1,4 @@
-from rest_framework.throttling import SimpleRateThrottle
+from rest_framework.throttling import SimpleRateThrottle, UserRateThrottle
 
 
 class LoginIPThrottle(SimpleRateThrottle):
@@ -14,7 +14,9 @@ class LoginEmailThrottle(SimpleRateThrottle):
     scope = "login_email"
 
     def get_cache_key(self, request, view):
-        email = str(request.data.get("email", "")).strip().lower() if hasattr(request, "data") else ""
+        # The body may be any JSON value; the serializer refuses it after throttling.
+        data = getattr(request, "data", None)
+        email = str(data.get("email", "")).strip().lower() if isinstance(data, dict) else ""
         if not email:
             return None
         return self.cache_format % {"scope": self.scope, "ident": email}
@@ -25,6 +27,12 @@ class RegisterThrottle(SimpleRateThrottle):
 
     def get_cache_key(self, request, view):
         return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+
+
+class PasswordChangeThrottle(UserRateThrottle):
+    """Someone at an unlocked computer must not be able to guess the current password."""
+
+    scope = "password_change"
 
 
 class PasswordResetIPThrottle(SimpleRateThrottle):

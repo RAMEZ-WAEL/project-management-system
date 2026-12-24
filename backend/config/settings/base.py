@@ -118,7 +118,7 @@ REST_FRAMEWORK = {
     "DEFAULT_FILTER_BACKENDS": [
         "django_filters.rest_framework.DjangoFilterBackend",
         "rest_framework.filters.SearchFilter",
-        "rest_framework.filters.OrderingFilter",
+        "apps.common.filters.StableOrderingFilter",
     ],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
@@ -128,6 +128,7 @@ REST_FRAMEWORK = {
         "login_ip": env("THROTTLE_LOGIN_IP", "30/min"),
         "login_email": env("THROTTLE_LOGIN_EMAIL", "10/min"),
         "register": env("THROTTLE_REGISTER", "20/hour"),
+        "password_change": env("THROTTLE_PASSWORD_CHANGE", "10/hour"),
         "password_reset_ip": env("THROTTLE_PASSWORD_RESET_IP", "10/hour"),
         "password_reset_email": env("THROTTLE_PASSWORD_RESET_EMAIL", "3/hour"),
     },

@@ -43,8 +43,9 @@ def _stats(user, tasks, project_ids):
         done=Count("id", filter=Q(status=Status.DONE)),
         overdue=Count("id", filter=open_q & Q(due_date__lt=today)),
         due_this_week=Count("id", filter=open_q & Q(due_date__gte=today, due_date__lte=today + timedelta(days=7))),
-        unassigned_open=Count("id", filter=open_q & Q(assignees__isnull=True)),
     )
+    # Counted on their own: joining assignees above would count a task once per assignee.
+    totals["unassigned_open"] = tasks.filter(open_q, assignees__isnull=True).count()
     totals["assigned_to_me_open"] = tasks.filter(open_q, assignees=user).count()
 
     by_status = dict.fromkeys(Status.values, 0)
