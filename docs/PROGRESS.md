@@ -4,6 +4,15 @@ Newest checkpoint first. Each entry: what changed, commands actually run, result
 
 ---
 
+## Checkpoint 7 — Portfolio presentation (2026-12-24)
+
+- Board: task keys such as `MOB-14` no longer wrap on narrow cards.
+- README: demo recording, 2x screenshots, how the project was built, copyright notice.
+- TESTING.md no longer says that CI has never run on GitHub.
+- Checks: backend 108 passed, frontend 27 passed, typecheck, lint and production build clean.
+
+---
+
 ## Checkpoint 6 — Demo login report diagnosed (2026-10-27)
 
 Report: local demo login showed "Invalid email or password."

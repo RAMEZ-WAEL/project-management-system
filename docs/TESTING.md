@@ -58,8 +58,5 @@ lowered to 100; not re-measured). Dev server, single warm run each.
 
 ## Limitations
 - E2E runs in Chromium only.
-- The GitHub Actions workflow (`.github/workflows/ci.yml`) has not run on GitHub yet (no remote).
-  Each of its three jobs was reproduced locally from a fresh `git clone` with no `.env`: backend steps
-  in a new virtualenv, frontend steps in a `node:22-alpine` container (the CI Node version), and
-  `CI=true scripts/e2e.sh`. Runner-specific behaviour (service-container networking, caching,
-  `playwright install --with-deps`) is only proven by a real run.
+- CI (`.github/workflows/ci.yml`: backend, frontend, e2e) runs on GitHub on every push. The first passing
+  run is recorded in [PROGRESS.md](PROGRESS.md), Checkpoint 5.

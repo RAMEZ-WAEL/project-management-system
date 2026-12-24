@@ -7,6 +7,14 @@ audit log — with authorization enforced on the server and verified by tests.
 **Stack:** Django 5.2 · Django REST Framework 3.18 · PostgreSQL 16 · React 19 · TypeScript ·
 TanStack Query · React Router · Tailwind CSS · Vitest · Playwright · Docker Compose.
 
+![Kanban board](docs/screenshots/board.png)
+
+**25-second demo:** drag a task to the next column, comment on it, and see both changes in its history and in the audit log.
+
+![Demo: board, comment, history, audit log](docs/demo.gif)
+
+This is a portfolio project with generated demo data. It has not been deployed for real users.
+
 ## Quick start
 
 ```bash
@@ -39,9 +47,28 @@ console in development. Or run everything in containers with `make up`. Details:
 | Governance | Append-only audit log (DB trigger), visible to org owners/admins; admin site off in production by default |
 | Safety | Optimistic concurrency (409 on stale edits), row locks for numbering/moves/membership invariants |
 
+## Screenshots
+
+| Dashboard | Task with comments |
+|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Task](docs/screenshots/task.png) |
+| **Task list** | **Audit log** |
+| ![Task list](docs/screenshots/list.png) | ![Audit log](docs/screenshots/audit-log.png) |
+
+<img src="docs/screenshots/mobile-board.png" alt="Board on a phone" width="260">
+
 ## Documentation
 
 - [Architecture, data model, permission matrix, business rules](docs/ARCHITECTURE.md)
 - [Setup and running](docs/SETUP.md) · [Testing and verification results](docs/TESTING.md)
 - [API guide](docs/API.md) (+ generated [OpenAPI schema](docs/openapi.yaml))
 - [Security review](docs/SECURITY.md) · [Decision records](docs/adr/) · [Progress log](docs/PROGRESS.md)
+
+## How this was built
+
+
+The design decisions, the security review and the test results are written down in [docs](docs/), so you can judge the result yourself.
+
+## Copyright
+
+Copyright (c) 2026 Ramez Wael. All rights reserved. The code is published for viewing as a portfolio project.
