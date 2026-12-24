@@ -92,7 +92,7 @@ function Card({
         </div>
       )}
       <div className="mt-3 flex items-center gap-2 text-xs text-slate-500">
-        <span className="font-mono">{task.key}</span>
+        <span className="whitespace-nowrap font-mono">{task.key}</span>
         <PriorityBadge priority={task.priority} />
         {task.due_date && (
           <span className={task.is_overdue ? 'font-medium text-rose-600' : ''}>
