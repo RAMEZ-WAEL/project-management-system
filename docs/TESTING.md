@@ -57,6 +57,9 @@ default task list 54 ms (186 ms before the ordering index), search 18 ms (258 ms
 indexes), org dashboard 338 ms, board 241 ms measured with the earlier 200-cards-per-column cap (since
 lowered to 100; not re-measured). Dev server, single warm run each.
 
+Measured again on 2026-12-24 with the stable list order (101 200 tasks, median of ten requests, without the network): task list
+58 ms, search 18 ms; on the same data without those indexes 209 ms and 128 ms.
+
 ## Robustness review (2026-12-24)
 
 The code was read again as a reviewer would, and every suspicion was written down as a test first. These are the ones that
