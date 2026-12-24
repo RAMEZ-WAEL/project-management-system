@@ -117,3 +117,11 @@ jobs:
             frontend/playwright-report
             frontend/test-results
           retention-days: 7
+
+  smoke:
+    name: Production configuration (Docker, nginx, gunicorn)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/prod-smoke.sh
