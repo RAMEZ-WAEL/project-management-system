@@ -9,7 +9,10 @@ Newest checkpoint first. Each entry: what changed, commands actually run, result
 - Board: task keys such as `MOB-14` no longer wrap on narrow cards.
 - README: demo recording, 2x screenshots, how the project was built, copyright notice.
 - TESTING.md no longer says that CI has never run on GitHub.
-- Checks: backend 108 passed, frontend 27 passed, typecheck, lint and production build clean.
+- The first push failed CI: `pip-audit` reported new advisories and `AuthPages.tsx` was not formatted. Fixed by moving to
+  Django 5.2.20, sqlparse 0.6.1 and React Router 7.18.8, and running Prettier.
+- Checks: backend 108 passed, frontend 27 passed, typecheck, lint, format and production build clean; `pip-audit` and
+  `npm audit --omit=dev` report 0 known vulnerabilities.
 
 ---
 

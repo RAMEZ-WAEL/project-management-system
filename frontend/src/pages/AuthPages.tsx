@@ -97,7 +97,8 @@ export function LoginPage() {
           // Development builds only: compiled out of production bundles.
           <p className="rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-200">
             Local demo login: <span className="font-mono whitespace-nowrap">alice@example.com</span> /{' '}
-            <span className="font-mono whitespace-nowrap">Demo-Passw0rd!</span> (the 0 is a zero; default seed password)
+            <span className="font-mono whitespace-nowrap">Demo-Passw0rd!</span> (the 0 is a zero; default seed
+            password)
           </p>
         )}
         <p className="text-center text-sm">

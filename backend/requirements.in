@@ -1,5 +1,5 @@
 # Direct runtime dependencies. Lock into requirements.txt with scripts/lock-backend.sh.
-Django==5.2.18
+Django==5.2.20
 djangorestframework==3.18.2
 django-filter==26.2
 drf-spectacular==0.30.0
