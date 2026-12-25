@@ -11,7 +11,7 @@
 | axe-core WCAG 2 A/AA (E2E) | no serious/critical violations after fixes |
 | Targeted tests | `apps/common/tests/test_security.py`, authorization tests in every app, E2E `authz.spec.ts` |
 
-Limitations: no DAST scanner, fuzzing or container image CVE scan was run; Playwright covers Chromium only.
+Limitations: no DAST scanner or container image CVE scan was run; Playwright covers Chromium only.
 
 ## Findings and fixes
 | Finding | Fix |
@@ -55,5 +55,5 @@ Limitations: no DAST scanner, fuzzing or container image CVE scan was run; Playw
 - **Proxy trust must match the deployment**: with extra proxies (CDN, load balancer) in front of nginx,
   raise `DJANGO_NUM_PROXIES`, or per-IP limits will see the proxy's address.
 - **Admin**: if enabled in production, also restrict it by network at the proxy.
-- Not run: DAST scanning, fuzzing, container image CVE scanning. Passing these checks does not prove
+- Not run: DAST scanning and container image CVE scanning. Generated API requests are described in [TESTING.md](TESTING.md). Passing these checks does not prove
   the application is free of vulnerabilities.

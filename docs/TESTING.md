@@ -89,5 +89,4 @@ failed. The tests are `backend/tests/test_robustness.py` (B) and `frontend/e2e/r
 
 ## Limitations
 - E2E runs in Chromium only.
-- CI (`.github/workflows/ci.yml`: backend, frontend, e2e) runs on GitHub on every push. The first passing
-  run is recorded in [PROGRESS.md](PROGRESS.md), Checkpoint 5.
+- CI (`.github/workflows/ci.yml`: backend, frontend, e2e) runs on GitHub on every push.
