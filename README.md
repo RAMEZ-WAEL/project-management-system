@@ -21,7 +21,7 @@ This is a portfolio project with generated demo data. It has not been deployed f
 
 ## The problem
 
-Several organizations share one system, and people edit the same tasks at the same time. That raises three questions a simple to-do app never has to answer:
+Several organizations share one system, and people edit the same tasks at the same time. That raises a few questions a simple to-do app doesn't have:
 
 - How do you make sure that nobody sees another organization's work, or even learns that it exists?
 - What happens when two people save the same task in the same minute?
@@ -31,13 +31,13 @@ Several organizations share one system, and people edit the same tasks at the sa
 
 **1. A stranger gets "not found", not "forbidden".** Answering 403 would confirm that the project exists. Everything outside a person's scope is a 404, and 403 is kept for people who can see an object but may not change it. One module decides this for the whole API.
 
-**2. The second editor sees both versions.** Every task carries a version number, and the update only succeeds if it is still the same. If somebody was faster, the server answers 409 and the page shows both texts. The price is one more step for the second person. Nobody's work vanishes. [ADR 0005](docs/adr/0005-concurrency.md)
+**2. The second editor sees both versions.** Every task carries a version number, and the update only succeeds if it is still the same. If somebody was faster, the server answers 409 and the page shows both texts. The price is one more step for the second person. [ADR 0005](docs/adr/0005-concurrency.md)
 
 **3. Notifications are written in the same transaction as the change.** A queue would add two services and a window where a change exists and its notification does not. The number of recipients is small, so the extra rows are cheap. The price is that the browser asks for news every 30 seconds instead of being told. [ADR 0003](docs/adr/0003-synchronous-side-effects.md)
 
-## Three bugs worth reading about
+## Bugs I found in the last review
 
-**A person who was removed and stayed in.** If an administrator removed somebody while a project manager was adding them to a project, both succeeded, and that person kept access to the project without belonging to the organization. All writes now take their locks in one order, so the two cannot overlap.
+**Removed, but still in the project.** If an administrator removed somebody while a project manager was adding them to a project, both succeeded, and that person kept access to the project without belonging to the organization. All writes now take their locks in one order, so the two cannot overlap.
 
 **A dashboard that counted twice.** The query joined the assignees while counting tasks. A task with two people counted as two open tasks, and the total still looked believable.
 
@@ -99,11 +99,6 @@ console in development. Or run everything in containers with `make up`. Details:
 - Notifications are polled every 30 seconds. There are no websockets.
 - Password reset in production needs an SMTP server.
 - Measured on one machine with 100,600 tasks. There is no load test with many users at once.
-
-## How this was built
-
-
-The design decisions, the security review and the test results are written down in [docs](docs/), so you can judge the result yourself.
 
 ## Copyright
 
