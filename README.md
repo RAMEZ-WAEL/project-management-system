@@ -35,7 +35,7 @@ Several organizations share one system, and people edit the same tasks at the sa
 
 **3. Notifications are written in the same transaction as the change.** A queue would add two services and a window where a change exists and its notification does not. The number of recipients is small, so the extra rows are cheap. The price is that the browser asks for news every 30 seconds instead of being told. [ADR 0003](docs/adr/0003-synchronous-side-effects.md)
 
-## Bugs I found in the last review
+## Bugs found in the last review
 
 **Removed, but still in the project.** If an administrator removed somebody while a project manager was adding them to a project, both succeeded, and that person kept access to the project without belonging to the organization. All writes now take their locks in one order, so the two cannot overlap.
 
